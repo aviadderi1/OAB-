@@ -2109,11 +2109,21 @@ ACT.mobileApp = () => {
   document.body.appendChild(card);
   let A = { items: [], order: 'seq', repeat: true, pos: 0, enabled: true, playing: '', playingId: '', live: false }, jobs = [], over = -1, dragFrom = -1;
   const uidA = () => 'a' + Math.random().toString(36).slice(2, 10);
-  const place = () => { const pl = document.querySelector('.main>.plCard'); if (!pl) return; let r = pl.getBoundingClientRect();
-    if (!r.width) { const m = $('.main').getBoundingClientRect(); r = { top: m.top + 8, height: m.height - 16, width: Math.min(560, m.width * 0.38), right: m.right }; }
-    card.style.top = r.top + 'px'; card.style.height = r.height + 'px'; card.style.width = r.width + 'px'; card.style.left = Math.max(8, innerWidth - r.right) + 'px'; };
+  // same size as the playlist window, mirrored on the left. The playlist may be closed or still sliding in,
+  // so its layout size is used (not its animated box), with the last good size or a safe default as fallback.
+  let good = store.get('adjBox', null);
+  const place = () => {
+    const pl = document.querySelector('.main>.plCard'), m = $('.main').getBoundingClientRect();
+    let box = null;
+    if (pl && !document.body.classList.contains('plOff') && pl.offsetWidth > 320 && pl.offsetHeight > 300) {
+      const r = pl.getBoundingClientRect(), dx = r.width - pl.offsetWidth, dy = r.height - pl.offsetHeight;
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) { box = { top: r.top - m.top, h: pl.offsetHeight, w: pl.offsetWidth, gap: innerWidth - r.right }; good = box; store.set('adjBox', box); }
+    }
+    if (!box) box = good || { top: 8, h: m.height - 16, w: Math.max(420, Math.min(620, innerWidth * 0.36)), gap: 14 };
+    const w = Math.max(400, Math.min(box.w, innerWidth * 0.45)), h = Math.max(320, Math.min(box.h, innerHeight - m.top - box.top - 120));
+    card.style.top = (m.top + box.top) + 'px'; card.style.height = h + 'px'; card.style.width = w + 'px'; card.style.left = Math.max(8, box.gap) + 'px'; };
   const open = on => { document.body.classList.toggle('adjOn', on); btn.classList.toggle('open', on); store.set('adjOpen', on ? '1' : '0');
-    if (on) { try { if (VIEW.req) setReqCol(false); if (VIEW.lib) setLibCol(false); } catch(e){} place(); load(); } };
+    if (on) { try { if (VIEW.req) setReqCol(false); if (VIEW.lib) setLibCol(false); } catch(e){} place(); setTimeout(place, 500); setTimeout(place, 1500); load(); } };
   btn.onclick = () => open(!document.body.classList.contains('adjOn'));
   $('#adjX').onclick = () => open(false);
   ['#reqTop', '#libTop'].forEach(s => { const b = $(s); if (b) b.addEventListener('click', () => { if (document.body.classList.contains('adjOn')) open(false); }, true); });
