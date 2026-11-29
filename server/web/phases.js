@@ -317,8 +317,8 @@ async function openGen(tpl){
   <div id="gRules" style="display:flex;flex-direction:column;gap:5px">${rulesHtml()}</div>
   <div style="display:flex;gap:8px;align-items:center"><button class="btn" id="gRun">Generate preview</button><span class="sub" id="gInfo" style="font-size:12px"></span></div>
   <div class="scroll" id="gOut" style="max-height:220px;border:1px solid var(--line);border-radius:8px"></div>`,
-  [['Templates ▾', e => { e.stopPropagation(); const r = e.target.getBoundingClientRect(); showCtx(r.left, r.bottom + 4, GENT.length ? GENT.map((t, i) => [t.name, () => openGen(t)]).concat(['-', ['Delete a template…', () => { const n = prompt('Template name to delete'); const i = GENT.findIndex(t => t.name === n); if (i > -1) { GENT.splice(i, 1); dsSave('generator', GENT); toast('Deleted'); } }]]) : [['No templates yet', null]]); }],
-   ['Save as template', () => { read(); const n = prompt('Template name', g.name); if (!n) return; const t = Object.assign(JSON.parse(JSON.stringify(g)), { name: n }); const i = GENT.findIndex(x => x.name === n); if (i > -1) GENT[i] = t; else GENT.push(t); dsSave('generator', GENT); toast('Template saved'); }],
+  [['Templates ▾', e => { e.stopPropagation(); const r = e.target.getBoundingClientRect(); showCtx(r.left, r.bottom + 4, GENT.length ? GENT.map((t, i) => [t.name, () => openGen(t)]).concat(['-', ['Delete a template…', async () => { const n = await askText('Template name to delete', ''); const i = GENT.findIndex(t => t.name === n); if (i > -1) { GENT.splice(i, 1); dsSave('generator', GENT); toast('Deleted'); } }]]) : [['No templates yet', null]]); }],
+   ['Save as template', async () => { read(); const n = await askText('Template name', g.name); if (!n) return; const t = Object.assign(JSON.parse(JSON.stringify(g)), { name: n }); const i = GENT.findIndex(x => x.name === n); if (i > -1) GENT[i] = t; else GENT.push(t); dsSave('generator', GENT); toast('Template saved'); }],
    ['Create playlist', async () => { read(); if (!result) result = await generate(g); apply(); }, true]]);
   function read(){ g.name = $('#gName').value; g.target = $('#gTarget').value; g.minutes = +$('#gMin').value || 60; g.artistSep = +$('#gSep').value || 0; g.titleHours = +$('#gHours').value || 0;
     $$('#gRules [data-r]').forEach(row => { const r = g.rules[+row.dataset.r]; r.src = row.querySelector('[data-k="src"]').value; r.n = +row.querySelector('[data-k="n"]').value || 1; }); }
@@ -608,7 +608,7 @@ function showLinks(s){
   $('#lisLink').textContent = bestLink();
   if ($('#mInfo').classList.contains('on') && $('#miH').textContent === 'Links for listeners') renderLinks();
 }
-function copyTxt(t){ navigator.clipboard.writeText(t).then(() => toast('Copied: ' + t), () => { prompt('Copy this link:', t); }); }
+function copyTxt(t){ navigator.clipboard.writeText(t).then(() => toast('Copied: ' + t), () => { askText('Copy this link:', t); }); }
 $('#lisCopy').onclick = () => copyTxt(bestLink());
 $('#lisLink').onclick = () => copyTxt(bestLink());
 function renderLinks(){
@@ -1440,7 +1440,7 @@ $('#hpWrap').addEventListener('contextmenu', e => { const b = e.target.closest('
   showCtx(e.clientX, e.clientY, [
     ['Load audio file…', () => hpPick(i)],
     selIt ? ['Use selected playlist song', () => { HP[i] = { name: selIt.title, url: selIt.url, dur: itemDur(selIt) }; saveHp(); renderHp(); }] : null,
-    h.url ? ['Rename…', () => { const n = prompt('Name', h.name); if (n) { h.name = n; saveHp(); renderHp(); } }] : null,
+    h.url ? ['Rename…', async () => { const n = await askText('Name', h.name); if (n) { h.name = n; saveHp(); renderHp(); } }] : null,
     h.url ? ['Clear', () => { hpStop(i, true); HP[i] = {}; saveHp(); renderHp(); }] : null,
     ['Hot button settings…', () => ACT.hotSettings()]
   ].filter(Boolean)); });

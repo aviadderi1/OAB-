@@ -15,6 +15,18 @@ const uidGen = () => 'u' + Math.random().toString(36).slice(2, 10);
 function toast(t){ const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 3200); }
 $('#pw').value = store.get('radioKey', 'radio1234');
 const KEY = () => $('#pw').value;
+
+// Electron has no window.prompt(), so the studio asks for text with its own small window
+function askText(title, value){ return new Promise(res => {
+  const ov = document.createElement('div'); ov.className = 'askOv';
+  ov.innerHTML = `<form class="askBox" role="dialog" aria-label="${esc(title)}"><div class="askT">${esc(title)}</div><input class="askIn" value="${esc(value || '')}" aria-label="${esc(title)}"><div class="askB"><button type="button" class="btn" data-c>Cancel</button><button type="submit" class="btn pri">OK</button></div></form>`;
+  document.body.appendChild(ov); const inp = ov.querySelector('.askIn'); setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  const done = v => { ov.remove(); res(v); };
+  ov.querySelector('form').onsubmit = e => { e.preventDefault(); done(inp.value); };
+  ov.querySelector('[data-c]').onclick = () => done(null);
+  ov.addEventListener('mousedown', e => { if (e.target === ov) done(null); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } });
+}); }
 const api = (path, body, method) => fetch(path, { method: method || (body !== undefined ? 'POST' : 'GET'), headers: { 'X-Radio-Key': KEY(), 'Content-Type': 'application/json' }, body: body !== undefined ? JSON.stringify(body) : undefined });
 const VIEW = { info: store.get('vInfo', '1') === '1', autoscroll: store.get('vAuto', '1') === '1', follow: store.get('vFollow', '0') === '1', hours: false };
 
@@ -222,9 +234,20 @@ function renderTabs(){
     `<span data-tab="+" title="New playlist">+</span><div style="margin-left:auto;display:flex;align-items:center;gap:8px;padding-bottom:5px"><span class="sub" style="font-size:11px" id="plSum"></span><button class="btn sm" id="plAdd">+ Add ▾</button></div>`;
   $('#plAdd').onclick = e => { e.stopPropagation(); showCtx(e.clientX, e.clientY + 10, [['Add file…', () => doAct('addFiles')], ['Add folder…', () => doAct('addFolder')], ['Add Line In…', () => doAct('addLine')], ['Add YouTube link…', () => doAct('addYt')]]); };
 }
-$('#plTabs').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (!t) return; if (t.dataset.tab === '+') { PL.tabs.push(newTab()); PL.view = PL.tabs.length - 1; } else PL.view = +t.dataset.tab; PL.sel.clear(); renderTabs(); afterChange(); });
+let tabClick = { i: -1, t: 0 };
+$('#plTabs').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (!t) return;
+  if (t.dataset.tab !== '+') { const i = +t.dataset.tab, now = Date.now(); if (tabClick.i === i && now - tabClick.t < 450) { tabClick = { i: -1, t: 0 }; return renameTab(i); } tabClick = { i, t: now }; if (i === PL.view) return; }
+  if (t.dataset.tab === '+') { PL.tabs.push(newTab()); PL.view = PL.tabs.length - 1; } else PL.view = +t.dataset.tab; PL.sel.clear(); renderTabs(); afterChange(); });
+function renameTab(i){
+  const t = document.querySelector(`#plTabs [data-tab="${i}"]`), tab = PL.tabs[i]; if (!t || !tab) return;
+  const inp = document.createElement('input'); inp.className = 'tabRen'; inp.value = tab.name; inp.setAttribute('aria-label', 'Playlist name');
+  inp.style.width = Math.max(70, t.offsetWidth + 20) + 'px'; t.replaceWith(inp); inp.focus(); inp.select();
+  let fin = false; const end = ok => { if (fin) return; fin = true; const n = inp.value.trim().slice(0, 40); if (ok && n) { tab.name = n; afterChange(); } renderTabs(); };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); });
+  inp.addEventListener('blur', () => end(true)); inp.addEventListener('click', e => e.stopPropagation());
+}
 $('#plTabs').addEventListener('contextmenu', e => { const t = e.target.closest('[data-tab]'); if (!t || t.dataset.tab === '+') return; e.preventDefault(); const i = +t.dataset.tab, tab = PL.tabs[i];
-  showCtx(e.clientX, e.clientY, [['Rename…', () => { const n = prompt('Playlist name', tab.name); if (n) { tab.name = n.trim(); renderTabs(); afterChange(); } }],
+  showCtx(e.clientX, e.clientY, [['Rename…', () => renameTab(i)],
     [(tab.queueMode ? '✓ ' : '') + 'Queue mode (remove after playback)', () => { tab.queueMode = !tab.queueMode; renderTabs(); afterChange(); }],
     ['Set as active playlist', () => { PL.active = i; renderTabs(); afterChange(); }],
     ['Export as M3U…', () => exportM3u(tab)], '-',
@@ -704,7 +727,7 @@ function cartMenu(i, x, y){
     lastLibId && libById.get(lastLibId) ? ['Assign last library song', () => { const it = libById.get(lastLibId); CART[i] = { kind: 'track', name: it.title, url: it.url, dur: it.dur, color: c.color || 'Purple' }; saveCart(); renderCart(); }] : null,
     ['Line input (line.in)', () => { CART[i] = { kind: 'line', name: 'LINE IN', color: 'Blue' }; saveCart(); renderCart(); }],
     ['Stop all (stopall)', () => { CART[i] = { kind: 'stopall', name: 'Stop all', color: 'Red' }; saveCart(); renderCart(); }],
-    c.kind ? ['Rename…', () => { const n = prompt('Name', c.name); if (n) { c.name = n; saveCart(); renderCart(); } }] : null,
+    c.kind ? ['Rename…', async () => { const n = await askText('Name', c.name); if (n) { c.name = n; saveCart(); renderCart(); } }] : null,
     c.kind === 'track' ? [(c.loop ? '✓ ' : '') + 'Loop', () => { c.loop = !c.loop; saveCart(); renderCart(); }] : null,
     c.kind ? ['Color ▸', null, CART_COLORS.map(col => [col[0], () => { c.color = col[0]; saveCart(); renderCart(); }])] : null,
     c.kind ? ['Clear', () => { CART[i] = {}; saveCart(); renderCart(); }] : null].filter(Boolean));
@@ -841,7 +864,7 @@ const ACT = {
   shuffleList: () => { const t = viewTab(); const fixed = t.items.filter(x => x.played || x.uid === PL.cur); const rest = t.items.filter(x => !(x.played || x.uid === PL.cur)); for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; } t.items = fixed.concat(rest); afterChange(); },
   resetPlayed: () => { viewTab().items.forEach(x => { if (x.uid !== PL.cur) x.played = false; }); afterChange(); },
   showDup: () => { const seen = new Map(); const dup = []; viewTab().items.forEach(x => { const k = x.id || x.url || x.title; if (seen.has(k)) dup.push(x.uid); else seen.set(k, 1); }); PL.sel = new Set(dup); renderPlaylist(); toast(dup.length ? dup.length + ' duplicates selected' : 'No duplicates'); },
-  find: () => { const q = prompt('Find in playlist'); if (!q) return; const it = viewTab().items.find(x => ((x.title || '') + ' ' + (x.artist || '')).toLowerCase().includes(q.toLowerCase())); if (it) { PL.sel = new Set([it.uid]); renderPlaylist(); const el = $(`.plr[data-uid="${it.uid}"]`); el && el.scrollIntoView({ block: 'center' }); } else toast('Not found'); },
+  find: async () => { const q = await askText('Find in playlist', ''); if (!q) return; const it = viewTab().items.find(x => ((x.title || '') + ' ' + (x.artist || '')).toLowerCase().includes(q.toLowerCase())); if (it) { PL.sel = new Set([it.uid]); renderPlaylist(); const el = $(`.plr[data-uid="${it.uid}"]`); el && el.scrollIntoView({ block: 'center' }); } else toast('Not found'); },
   library: () => { leftTab('lSearch'); $('#stabs button[data-t="lib"]').click(); $('#search').focus(); },
   rescan: () => api('/api/rescan', {}).then(() => { toast('Rescanning music folders…'); setTimeout(loadServerLib, 2000); }),
   stats: () => rightTab('rStats'), requests: () => rightTab('rReq'), recordings: () => rightTab('rStats'), public: () => rightTab('rStats'),
