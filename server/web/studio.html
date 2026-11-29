@@ -619,6 +619,44 @@ html.glass #nowLbl{white-space:nowrap;flex:none}html.glass #pNow>div>div:first-c
 .libAdd:hover{color:#fff;background:rgba(255,255,255,.08)}
 .plr .ptx,.row .sTitle,.row .sArtist,#nowTitle,#nowArtist{font-family:var(--songFont,inherit)}
 html.desk #start{display:none!important}
+
+/* ---- AutoDJ window: the playlist's glass, mirrored on the left ---- */
+#adjCard{position:fixed;z-index:30;display:none;flex-direction:column;isolation:isolate;padding:16px 14px 16px 10px;color:#EEF2F7;font-family:Inter,sans-serif}
+body.adjOn #adjCard{display:flex}
+#adjCard::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;clip-path:polygon(0 0,100% 3.2%,100% 96.8%,0 100%);background:linear-gradient(245deg,rgba(255,255,255,.08) 0%,rgba(255,255,255,0) 30%,rgba(255,255,255,.035) 31%,rgba(255,255,255,0) 45%),rgba(8,14,22,.66);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#adjCard::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:rgba(200,225,255,.28);clip-path:polygon(0 0,100% 3.2%,100% 96.8%,0 100%,0 0,1.5px 1.5px,1.5px calc(100% - 1.5px),calc(100% - 1.5px) calc(96.8% - 1.5px),calc(100% - 1.5px) calc(3.2% + 1.5px),1.5px 1.5px)}
+#adjCard .ah{display:flex;align-items:center;gap:10px;padding:6px 4px 8px 6px}
+#adjCard .ah>b{font-size:13px;letter-spacing:2px;color:#DCE6F2}
+#adjState{font:700 10.5px Inter,sans-serif;letter-spacing:1px;padding:3px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.2);color:#9FB4CC;white-space:nowrap}
+#adjState.play{background:rgba(46,232,138,.14);border-color:rgba(46,232,138,.55);color:#6FF0A8}
+#adjState.wait{background:rgba(255,176,32,.14);border-color:rgba(255,176,32,.5);color:#FFC861}
+#adjOn{width:38px;height:20px;border-radius:10px;background:rgba(255,255,255,.2);position:relative;border:0;cursor:pointer;flex:none}
+#adjOn::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#0B1220;transition:.15s}
+#adjOn.on{background:#3FD0FF}#adjOn.on::after{left:21px}
+#adjX{background:none;border:0;color:#8A94A3;font-size:15px;cursor:pointer;padding:0 4px}#adjX:hover{color:#fff}
+#adjCard .ab{display:flex;gap:6px;padding:0 4px 8px 6px;flex-wrap:wrap}
+#adjCard .ab .btn.on{border-color:#3FD0FF;color:#BFF3FF}
+#adjCard .ab .btn.rep.on{border-color:#2EE88A;color:#6FF0A8}
+#adjCard .ab .btn.add{background:rgba(46,232,138,.14);border-color:#2EE88A;color:#6FF0A8}
+#adjYt{display:none;gap:6px;padding:0 4px 8px 6px}
+#adjYt.on{display:flex}
+#adjYt input{flex:1;min-width:0;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(4,8,14,.7);color:#EEF2F7;padding:0 10px;font-size:12.5px;outline:none}
+#adjList{flex:1;min-height:0;overflow-y:auto;padding:0 8px 0 6px;scrollbar-width:thin}
+.adr{display:grid;grid-template-columns:24px minmax(0,1fr) 46px 18px;gap:8px;align-items:center;height:38px;border-bottom:1px solid rgba(255,255,255,.06);cursor:grab;font-size:13.5px}
+.adr .n{font:500 11px 'JetBrains Mono',monospace;color:#7C8696}
+.adr .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--songFont,inherit)}
+.adr .t span{color:#8FA3BA}
+.adr .d{font:500 12px 'JetBrains Mono',monospace;text-align:right;color:#C8D2DE}
+.adr .x{background:none;border:0;color:#6B7584;cursor:pointer;font-size:13px}.adr .x:hover{color:#FF8A8A}
+.adr.cur{background:rgba(46,232,138,.1);box-shadow:inset 3px 0 0 #2EE88A}
+.adr.nx .n{color:#3FD0FF}
+.adr.miss{opacity:.45}
+.adr.job{cursor:default}.adr.job .d{color:#FFC861}
+.adr.over{box-shadow:inset 0 2px 0 #3FD0FF}
+#adjDrop{margin:10px 0 6px;padding:12px;border:1.5px dashed rgba(63,208,255,.35);border-radius:10px;text-align:center;color:#8FB8D8;font-size:12.5px;line-height:1.5}
+#adjCard.drag #adjDrop{border-color:#3FD0FF;background:rgba(63,208,255,.08);color:#DFF6FF}
+#adjFoot{display:flex;justify-content:space-between;gap:10px;padding:8px 8px 0 6px;font-size:11.5px;color:#8A94A3}
+#adjFoot b{color:#DCE6F2;font-weight:600}
 /*ENDGLASS*/
 </style>
 </head>
@@ -4055,6 +4093,109 @@ ACT.mobileApp = () => {
   $$('#miBody [data-wa2]').forEach(b => b.onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(b.dataset.wa2), '_blank'));
   openModal('mInfo');
 };
+
+// ---------------- AutoDJ window: the list the server plays when nobody is live ----------------
+(() => {
+  const top = $('#plTop'); if (!top) return;
+  const btn = document.createElement('button'); btn.className = top.className.replace(/\bopen\b/, ''); btn.id = 'adjTop';
+  btn.title = 'AutoDJ – what plays when you are not live'; btn.setAttribute('aria-label', 'AutoDJ');
+  btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v2M21 12h-2"/></svg>AutoDJ';
+  top.after(btn);
+  const card = document.createElement('section'); card.id = 'adjCard'; card.setAttribute('aria-label', 'AutoDJ');
+  card.innerHTML = `<div class="ah"><b>AUTO DJ</b><span id="adjState">…</span><span style="flex:1"></span><button id="adjOn" title="AutoDJ on / off" aria-label="AutoDJ on or off"></button><button id="adjX" title="Close" aria-label="Close the AutoDJ window">✕</button></div>
+    <div class="ab"><button class="btn sm" data-o="seq">In order</button><button class="btn sm" data-o="shuffle">Shuffle</button><button class="btn sm rep" id="adjRep">↻ Repeat</button><span style="flex:1"></span>
+      <button class="btn sm add" id="adjFromPl" title="Add the songs selected in the playlist">+ Playlist</button><button class="btn sm" id="adjYtB" title="Download a song from YouTube"><span style="color:#FF4E45">▶</span> YouTube</button><button class="btn sm" id="adjPc" title="Upload songs from this computer">⬆ Computer</button></div>
+    <div id="adjYt"><input id="adjYtUrl" placeholder="Paste a YouTube link and press Enter" aria-label="YouTube link"><button class="btn sm add" id="adjYtGo">Download</button></div>
+    <div id="adjList"></div>
+    <div id="adjFoot"><span id="adjCount"></span><span id="adjNext"></span></div>
+    <input type="file" id="adjFiles" multiple accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.aac,.mpeg,.mpg,.mp2,.mpa" hidden>`;
+  document.body.appendChild(card);
+  let A = { items: [], order: 'seq', repeat: true, pos: 0, enabled: true, playing: '', playingId: '', live: false }, jobs = [], over = -1, dragFrom = -1;
+  const uidA = () => 'a' + Math.random().toString(36).slice(2, 10);
+  const place = () => { const pl = document.querySelector('.main>.plCard'); if (!pl) return; let r = pl.getBoundingClientRect();
+    if (!r.width) { const m = $('.main').getBoundingClientRect(); r = { top: m.top + 8, height: m.height - 16, width: Math.min(560, m.width * 0.38), right: m.right }; }
+    card.style.top = r.top + 'px'; card.style.height = r.height + 'px'; card.style.width = r.width + 'px'; card.style.left = Math.max(8, innerWidth - r.right) + 'px'; };
+  const open = on => { document.body.classList.toggle('adjOn', on); btn.classList.toggle('open', on); store.set('adjOpen', on ? '1' : '0');
+    if (on) { try { if (VIEW.req) setReqCol(false); if (VIEW.lib) setLibCol(false); } catch(e){} place(); load(); } };
+  btn.onclick = () => open(!document.body.classList.contains('adjOn'));
+  $('#adjX').onclick = () => open(false);
+  ['#reqTop', '#libTop'].forEach(s => { const b = $(s); if (b) b.addEventListener('click', () => { if (document.body.classList.contains('adjOn')) open(false); }, true); });
+  addEventListener('resize', () => { if (document.body.classList.contains('adjOn')) place(); });
+  async function load(){ try { A = await (await fetch('/api/autodj', { cache: 'no-store' })).json(); } catch(e){} render(); }
+  async function send(body){ try { const r = await api('/api/autodj', body); if (r.status === 401) return toast('Wrong password (Settings → Options)'); A = await r.json(); } catch(e){ toast('Server not running'); } render(); }
+  const saveItems = () => send({ items: A.items });
+  const toA = it => ({ uid: uidA(), id: it.id, title: cleanT(it.title), artist: cleanA ? cleanA(it.artist || '') : (it.artist || ''), dur: Math.round(it.dur || 0) });
+  function render(){
+    if (!document.body.classList.contains('adjOn')) return;
+    const st = $('#adjState');
+    if (!A.enabled) { st.textContent = 'OFF'; st.className = ''; } else if (A.live) { st.textContent = 'STANDBY · YOU ARE LIVE'; st.className = 'wait'; }
+    else if (A.playing) { st.textContent = 'PLAYING'; st.className = 'play'; } else { st.textContent = 'READY'; st.className = ''; }
+    $('#adjOn').classList.toggle('on', !!A.enabled);
+    $$('#adjCard [data-o]').forEach(b => b.classList.toggle('on', b.dataset.o === A.order)); $('#adjRep').classList.toggle('on', !!A.repeat);
+    const nextI = A.order === 'seq' && A.items.length ? (A.pos >= A.items.length ? (A.repeat ? 0 : -1) : A.pos) : -1;
+    const rows = A.items.map((x, i) => `<div class="adr ${A.playingId === x.id && A.playing ? 'cur' : ''} ${i === nextI ? 'nx' : ''} ${x.missing ? 'miss' : ''}" draggable="true" data-i="${i}" title="${x.missing ? 'This file is no longer in the library' : 'Double-click: play next on AutoDJ · drag to move'}"><span class="n">${i === nextI ? '▶' : i + 1}</span><span class="t">${esc(x.title)}${x.artist ? ` <span>– ${esc(x.artist)}</span>` : ''}</span><span class="d">${x.dur ? fmt(x.dur) : ''}</span><button class="x" data-x="${i}" title="Remove" aria-label="Remove">✕</button></div>`).join('');
+    const jr = jobs.map(j => `<div class="adr job"><span class="n">⬇</span><span class="t">${esc(j.title)}</span><span class="d">${j.state === 'error' ? 'error' : (j.progress | 0) + '%'}</span><span></span></div>`).join('');
+    $('#adjList').innerHTML = rows + jr + `<div id="adjDrop">${A.items.length || jobs.length ? 'Drag songs here from the playlist, the library or the computer' : 'The AutoDJ list is empty – it plays random songs from the music folder.<br>Drag songs here from the playlist, the library or the computer.'}</div>`;
+    const tot = A.items.reduce((a, x) => a + (x.dur || 0), 0);
+    $('#adjCount').textContent = A.items.length + (A.items.length === 1 ? ' song · ' : ' songs · ') + (tot >= 3600 ? Math.floor(tot / 3600) + ':' + String(Math.floor(tot / 60) % 60).padStart(2, '0') + ':' + String(tot % 60).padStart(2, '0') : fmt(tot));
+    const nx = nextI > -1 ? A.items[nextI] : null;
+    $('#adjNext').innerHTML = A.playing ? `On AutoDJ: <b>${esc(cleanT(A.playing))}</b>` : nx ? `Next on AutoDJ: <b>${esc(nx.title)}</b>` : A.order === 'shuffle' && A.items.length ? 'Shuffle' : '';
+  }
+  setInterval(() => { if (document.body.classList.contains('adjOn')) load(); }, 4000);
+  $('#adjOn').onclick = () => send({ enabled: !A.enabled });
+  $$('#adjCard [data-o]').forEach(b => b.onclick = () => send({ order: b.dataset.o }));
+  $('#adjRep').onclick = () => send({ repeat: !A.repeat });
+  $('#adjList').addEventListener('click', e => { const x = e.target.closest('[data-x]'); if (!x) return; A.items.splice(+x.dataset.x, 1); saveItems(); });
+  $('#adjList').addEventListener('dblclick', e => { const r = e.target.closest('.adr[data-i]'); if (!r) return; send({ next: A.items[+r.dataset.i].uid }); toast('Plays next on AutoDJ'); });
+  // add songs: playlist items that come from the library go in directly; files from the computer are uploaded first
+  async function addItems(list, at){
+    const add = []; let up = 0;
+    for (const it of list) {
+      if (!it || it.kind && it.kind !== 'track') continue;
+      if (it.id && (libById.get(it.id) || it.url)) { add.push(toA(it)); continue; }
+      const f = it.file || (it instanceof File ? it : null); if (!f) continue;
+      const lib = await upload(f, ++up); if (lib) add.push(toA(lib));
+    }
+    if (!add.length) { if (list.length) toast('Nothing to add – choose songs'); return; }
+    A.items.splice(at == null || at < 0 ? A.items.length : at, 0, ...add); await saveItems();
+    toast(add.length + (add.length > 1 ? ' songs' : ' song') + ' added to AutoDJ');
+  }
+  async function upload(f, n){
+    toast(`Uploading to AutoDJ: ${f.name}`);
+    try { const r = await fetch('/api/libadd?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'X-Radio-Key': KEY(), 'Content-Type': 'application/octet-stream' }, body: f });
+      const j = await r.json(); if (!r.ok) { toast(j.error || 'Could not add ' + f.name); return null; }
+      const li = libItem(j.item, 'music'); library.push(li); try { renderLib(); } catch(e){} return li; } catch(e){ toast('Server not running'); return null; }
+  }
+  $('#adjFromPl').onclick = () => { const sel = [...PL.sel].map(u => findItem(u)).filter(Boolean).map(f => f.item); if (!sel.length) return toast('Select songs in the playlist first (click, Shift or Ctrl + click)'); addItems(sel); };
+  $('#adjPc').onclick = () => $('#adjFiles').click();
+  $('#adjFiles').onchange = async () => { const fs = [...$('#adjFiles').files]; $('#adjFiles').value = ''; if (fs.length) addItems(fs); };
+  // YouTube link → downloaded into the library → added to AutoDJ
+  $('#adjYtB').onclick = () => { $('#adjYt').classList.toggle('on'); $('#adjYtB').classList.toggle('on', $('#adjYt').classList.contains('on')); if ($('#adjYt').classList.contains('on')) $('#adjYtUrl').focus(); };
+  $('#adjYtUrl').addEventListener('keydown', e => { if (e.key === 'Enter') $('#adjYtGo').click(); });
+  $('#adjYtGo').onclick = async () => {
+    const url = $('#adjYtUrl').value.trim(); if (!/^https?:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//i.test(url)) return toast('Paste a YouTube link');
+    $('#adjYtUrl').value = '';
+    let d; try { const r = await api('/api/yt/add', { url }); d = await r.json(); if (!d.job) return toast(d.error || 'Could not add this link'); } catch(e){ return toast('Server not running'); }
+    const j = { id: d.job, title: 'YouTube: ' + url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40), progress: 0, state: 'queued' }; jobs.push(j); render();
+    const poll = async () => { let s; try { s = await (await api('/api/yt/job?id=' + j.id)).json(); } catch(e){ return setTimeout(poll, 2000); }
+      Object.assign(j, { progress: s.progress || 0, state: s.state }); if (s.title) j.title = s.title;
+      if (s.state === 'done' && s.item) { jobs = jobs.filter(x => x !== j); const li = libItem(s.item, 'music'); if (!libById.has(li.id)) library.push(li); try { renderLib(); } catch(e){} A.items.push(toA(li)); await saveItems(); toast('Added to AutoDJ: ' + cleanT(li.title)); return; }
+      if (s.state === 'error') { toast(s.error || 'Download failed'); setTimeout(() => { jobs = jobs.filter(x => x !== j); render(); }, 4000); render(); return; }
+      render(); setTimeout(poll, 1200); };
+    poll();
+  };
+  // drag and drop: reorder, from the playlist, from the library, from the computer
+  const list = $('#adjList');
+  list.addEventListener('dragstart', e => { const r = e.target.closest('.adr[data-i]'); if (!r) return; dragFrom = +r.dataset.i; e.dataTransfer.setData('text/adj', r.dataset.i); e.dataTransfer.effectAllowed = 'move'; });
+  card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drag'); const r = e.target.closest('.adr[data-i]'); $$('#adjList .over').forEach(x => x.classList.remove('over')); over = r ? +r.dataset.i : -1; if (r) r.classList.add('over'); });
+  card.addEventListener('dragleave', e => { if (!card.contains(e.relatedTarget)) { card.classList.remove('drag'); $$('#adjList .over').forEach(x => x.classList.remove('over')); } });
+  card.addEventListener('drop', e => { e.preventDefault(); card.classList.remove('drag'); const dt = e.dataTransfer, at = over;
+    if (dt.types.includes('text/adj')) { const [m] = A.items.splice(dragFrom, 1); A.items.splice(at < 0 ? A.items.length : at > dragFrom ? at - 1 : at, 0, m); dragFrom = -1; saveItems(); return; }
+    if (dt.types.includes('text/pl')) { addItems((typeof dragUids !== 'undefined' ? dragUids : [...PL.sel]).map(u => findItem(u)).filter(Boolean).map(f => f.item), at); return; }
+    if (dt.types.includes('text/lib')) { const li = libById.get(dt.getData('text/lib')); if (li) addItems([li], at); return; }
+    if (dt.files && dt.files.length) addItems([...dt.files], at); });
+  if (store.get('adjOpen', '0') === '1') setTimeout(() => open(true), 300);
+})();
 
 // ---------------- start ----------------
 $('#startBtn').onclick = async () => { initAudio(); await ctx.resume(); $('#start').remove(); loadServerCarts(); renderAll(true); };

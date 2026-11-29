@@ -515,11 +515,86 @@ def mp3_frames(data, pos=0):
         pos += 1
 
 
-# ---------------- AutoDJ: plays the music folder when nobody is live ----------------
-autodj = {"playing": "", "recent": collections.deque(maxlen=30)}
+# ---------------- AutoDJ: plays its own list (or the music folder) when nobody is live ----------------
+autodj = {"playing": "", "playingId": "", "recent": collections.deque(maxlen=30)}
+ADJ_FILE = os.path.join(DATA_DIR, "autodj.json")
+adj = {"items": [], "order": "seq", "repeat": True, "pos": 0}
+adj_lock = threading.Lock()
+
+
+def adj_load():
+    try:
+        with open(ADJ_FILE, encoding="utf-8") as f:
+            d = json.load(f)
+        adj["items"] = [x for x in d.get("items", []) if isinstance(x, dict) and x.get("id")][:2000]
+        adj["order"] = "shuffle" if d.get("order") == "shuffle" else "seq"
+        adj["repeat"] = bool(d.get("repeat", True))
+        adj["pos"] = int(d.get("pos", 0))
+    except Exception:
+        pass
+
+
+def adj_save():
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(ADJ_FILE + ".part", "w", encoding="utf-8") as f:
+            json.dump(adj, f, ensure_ascii=False)
+        os.replace(ADJ_FILE + ".part", ADJ_FILE)
+    except Exception:
+        pass
+
+
+def adj_mp3(it):
+    """AutoDJ sends MP3 frames; any other format is converted once (data/cache/<id>.adj.mp3)."""
+    full = it["full"]
+    if full.lower().endswith(".mp3"):
+        return full
+    out = os.path.join(DATA_DIR, "cache", it["id"] + ".adj.mp3")
+    if os.path.isfile(out) and os.path.getmtime(out) >= os.path.getmtime(full):
+        return out
+    with conv_lock:
+        ff = ensure_ffmpeg()
+        if not ff:
+            raise RuntimeError("ffmpeg is needed")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        kw = {"creationflags": 0x08000000} if IS_WIN else {}
+        r = subprocess.run([ff, "-y", "-v", "error", "-i", full, "-vn", "-ac", "2", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "192k",
+                            out + ".part.mp3"], capture_output=True, timeout=900, **kw)
+        if r.returncode != 0:
+            raise RuntimeError("could not convert")
+        os.replace(out + ".part.mp3", out)
+        return out
+
+
+def adj_next():
+    """The next song from the AutoDJ list, or None when the list is empty / finished."""
+    with adj_lock:
+        items = [x for x in adj["items"] if x["id"] in by_id]
+        if not items:
+            return None
+        if adj["order"] == "shuffle":
+            pool = [x for x in items if x["id"] not in autodj["recent"]] or items
+            return by_id[random.choice(pool)["id"]]
+        i = adj["pos"]
+        if i >= len(items):
+            if not adj["repeat"]:
+                return None
+            i = 0
+        adj["pos"] = i + 1
+        adj_save()
+        return by_id[items[i]["id"]]
+
+
+def adj_state():
+    with adj_lock:
+        items = [dict(x, missing=x["id"] not in by_id) for x in adj["items"]]
+        return {"items": items, "order": adj["order"], "repeat": adj["repeat"], "pos": adj["pos"],
+                "enabled": bool(cfg.get("autodj")), "playing": autodj["playing"], "playingId": autodj["playingId"],
+                "live": live_source_active()}
 
 
 def autodj_loop():
+    adj_load()
     clock0, sent = 0.0, 0.0
     while True:
         time.sleep(0.5)
@@ -527,19 +602,24 @@ def autodj_loop():
             clock0 = 0.0
             autodj["playing"] = ""
             continue
-        with lock:
-            files = [it for it in library["music"] if it["full"].lower().endswith(".mp3")]
-        if not files:
-            continue
-        choices = [f for f in files if f["id"] not in autodj["recent"]] or files
-        it = random.choice(choices)
+        it = adj_next() if adj["items"] else None
+        if it is None:
+            if adj["items"] and not adj["repeat"]:
+                continue                                  # the list finished and does not repeat
+            with lock:
+                files = [x for x in library["music"] if x["full"].lower().endswith(".mp3")]
+            if not files:
+                continue
+            choices = [f for f in files if f["id"] not in autodj["recent"]] or files
+            it = random.choice(choices)
         autodj["recent"].append(it["id"])
         try:
-            with open(it["full"], "rb") as f:
+            with open(adj_mp3(it), "rb") as f:
                 data = f.read()
         except Exception:
+            time.sleep(1)
             continue
-        autodj["playing"] = it["title"]
+        autodj["playing"], autodj["playingId"] = it["title"], it["id"]
         set_meta(it["title"], it["artist"])
         if clock0 == 0.0:
             clock0, sent = time.time(), 0.0
@@ -563,7 +643,10 @@ def autodj_loop():
             sent += bdur
         if stopped:
             clock0 = 0.0
-            autodj["playing"] = ""
+            autodj["playing"], autodj["playingId"] = "", ""
+            with adj_lock:                                # play this song again from the start when AutoDJ comes back
+                if adj["order"] == "seq" and adj["pos"] > 0:
+                    adj["pos"] -= 1
 
 
 # ---------------- now playing / artist images ----------------
@@ -1647,6 +1730,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(weather((self.qs().get("city") or [cfg.get("city") or "Tel Aviv"])[0]))
             except Exception as e:
                 return self.send_json({"error": str(e)[:150]}, 502)
+        if p == "/api/autodj":
+            return self.send_json(adj_state())
         if p == "/api/yt/search":
             if not self.authed():
                 return self.send_json({"error": "wrong password"}, 401)
@@ -1801,6 +1886,31 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True})
             except Exception:
                 return self.send_json({"error": "bad data"}, 400)
+        if p == "/api/autodj":                   # the AutoDJ window: list, order, repeat, on/off
+            if not self.authed():
+                return self.send_json({"error": "wrong password"}, 401)
+            d = self.read_json(400_000)
+            with adj_lock:
+                if isinstance(d.get("items"), list):
+                    old = adj["items"][adj["pos"] - 1]["uid"] if 0 < adj["pos"] <= len(adj["items"]) else ""
+                    adj["items"] = [{"uid": str(x.get("uid") or x["id"])[:40], "id": str(x["id"])[:80], "title": str(x.get("title", ""))[:200],
+                                     "artist": str(x.get("artist", ""))[:200], "dur": int(x.get("dur") or 0)}
+                                    for x in d["items"] if isinstance(x, dict) and x.get("id")][:2000]
+                    uids = [x["uid"] for x in adj["items"]]
+                    adj["pos"] = uids.index(old) + 1 if old in uids else min(adj["pos"], len(adj["items"]))
+                if d.get("order") in ("seq", "shuffle"):
+                    adj["order"] = d["order"]
+                if "repeat" in d:
+                    adj["repeat"] = bool(d["repeat"])
+                if "next" in d:                          # play this one next
+                    uids = [x["uid"] for x in adj["items"]]
+                    if d["next"] in uids:
+                        adj["pos"] = uids.index(d["next"])
+                adj_save()
+            if "enabled" in d:
+                cfg["autodj"] = bool(d["enabled"])
+                save_config()
+            return self.send_json(adj_state())
         if p == "/api/yt/add":
             url = str(self.read_json(4000).get("url", "")).strip()
             if not YT_RE.match(url):
