@@ -354,7 +354,7 @@ async function openTrackEditor(it){
   function draw(){
     const c = $('#teW'); if (!c) return; const g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H);
     if (peaks) { const mx = Math.max(0.05, ...peaks), bw = W / peaks.length; g.fillStyle = '#3A6EA8'; peaks.forEach((p, i) => { const h = p / mx * (H - 30); g.fillRect(i * bw, (H - h) / 2, Math.max(1, bw - 0.5), h); }); }
-    g.font = '22px Inter, sans-serif';
+    g.font = '22px "Source Sans 3", sans-serif';
     for (let s = 0; dur && s < dur; s += dur > 240 ? 30 : 10) { const x = s / dur * W; g.fillStyle = '#2A2E37'; g.fillRect(x, H - 14, 1, 14); g.fillStyle = '#6B7280'; g.fillText(fmtL(s) === '—' ? '0:00' : fmtL(s), x + 4, H - 2); }
     if (dur) { if (m.cueIn) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, m.cueIn / dur * W, H); } if (m.cueOut) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(m.cueOut / dur * W, 0, W, H); }
       MK.forEach(k => { const v = +m[k[0]]; if (!v) return; const x = v / dur * W; g.fillStyle = k[2]; g.fillRect(x - 2, 0, 4, H); g.fillText(k[1], Math.min(x + 6, W - 200), 24 + MK.indexOf(k) * 24); }); }
@@ -833,14 +833,14 @@ function drawVu(idx, dt){
   g.strokeStyle = ink; g.lineWidth = Math.max(1.2, 1.1 * d); g.beginPath(); g.arc(cx, cy, R, ang(0), ang(vuP(0))); g.stroke();
   g.strokeStyle = red; g.lineWidth = 2.6 * d; g.beginPath(); g.arc(cx, cy, R + 1.2 * d, ang(vuP(0)), ang(1)); g.stroke();
   const small = fh < 52 * d, fs = Math.max(7 * d, fh * 0.13);
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(fs)}px Inter, Arial, sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(fs)}px 'Source Sans 3', Arial, sans-serif`;
   VU_MARKS.forEach(m => { const a = ang(vuP(m)), big = [-20, -10, -5, 0, 3].includes(m), len = (big ? 5 : 3) * d;
     g.strokeStyle = m > 0 ? red : ink; g.lineWidth = Math.max(1.2, 1.1 * d);
     g.beginPath(); g.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.lineTo(cx + Math.cos(a) * (R + len), cy + Math.sin(a) * (R + len)); g.stroke();
     if (big) { g.fillStyle = m > 0 ? red : ink; g.fillText(String(Math.abs(m)), cx + Math.cos(a) * (R - fs * 0.95), cy + Math.sin(a) * (R - fs * 0.95)); } });
-  g.font = `600 ${fs * 0.95}px Inter, sans-serif`; g.fillStyle = ink; g.fillText('−', cx + Math.cos(ang(0)) * (R + 3 * d) - 7 * d, cy + Math.sin(ang(0)) * (R + 3 * d) - 5 * d);
+  g.font = `600 ${fs * 0.95}px 'Source Sans 3', sans-serif`; g.fillStyle = ink; g.fillText('−', cx + Math.cos(ang(0)) * (R + 3 * d) - 7 * d, cy + Math.sin(ang(0)) * (R + 3 * d) - 5 * d);
   g.fillStyle = red; g.fillText('+', cx + Math.cos(ang(1)) * (R + 3 * d) + 5 * d, cy + Math.sin(ang(1)) * (R + 3 * d) - 4 * d);
-  g.fillStyle = ink; g.font = `700 ${fs * 1.15}px Inter, sans-serif`; g.fillText('VU', cx, fy + fh * 0.6);
+  g.fillStyle = ink; g.font = `700 ${fs * 1.15}px 'Source Sans 3', sans-serif`; g.fillText('VU', cx, fy + fh * 0.6);
   // thin needle with counterweight, coming out from under the cover plate
   const na = ang(Math.max(-0.1, Math.min(1.1, st.pos)));
   g.strokeStyle = '#101010'; g.lineWidth = Math.max(1.2, 1.0 * d); g.beginPath();
@@ -1193,7 +1193,7 @@ function drawGr(i, dt){
   const red = on ? Math.max(0, -inp.chain.comp.reduction) : 0;              // dB of gain reduction
   GR[i].v = red > GR[i].v ? red : Math.max(red, GR[i].v - 20 * dt);
   const labW = 18 * d, n = 10, gap = 1.5 * d, sw = (W - labW - gap * (n - 1)) / n;
-  g.fillStyle = on ? '#C9A25A' : TC('#555A63'); g.font = `700 ${8 * d}px Inter, sans-serif`; g.textBaseline = 'middle'; g.fillText('GR', 0, H / 2);
+  g.fillStyle = on ? '#C9A25A' : TC('#555A63'); g.font = `700 ${8 * d}px 'Source Sans 3', sans-serif`; g.textBaseline = 'middle'; g.fillText('GR', 0, H / 2);
   for (let k = 0; k < n; k++) { const lit = GR[i].v >= (k + 0.5) * 2;                     // each LED = 2 dB, up to 20 dB
     g.fillStyle = lit ? (k < 3 ? '#F5C46B' : k < 7 ? '#F5A524' : '#F04444') : (on ? TC('#2A2210') : TC('#1B1D22'));
     g.beginPath(); g.roundRect(labW + k * (sw + gap), H * 0.18, sw, H * 0.64, 1.5 * d); g.fill(); }
@@ -1257,11 +1257,11 @@ function drawClock(){
       g.fillStyle = '#FF5A3C'; g.shadowColor = '#FF5A3C'; g.shadowBlur = dotR * 2; g.beginPath(); g.arc(x, y, dotR * 0.95, 0, TAU); g.fill(); g.shadowBlur = 0; }
     g.fillStyle = '#FF3B30'; g.shadowColor = '#FF3B30'; g.shadowBlur = R * 0.05; g.font = `700 ${R * 0.42}px "JetBrains Mono", monospace`; g.fillText(hh + ':' + mm, cx, cy - R * 0.06);
     g.font = `700 ${R * 0.2}px "JetBrains Mono", monospace`; g.fillText(ss, cx, cy + R * 0.32); g.shadowBlur = 0;
-    g.fillStyle = '#8A4A44'; g.font = `600 ${R * 0.075}px Inter, sans-serif`; g.fillText(date.toUpperCase(), cx, cy + R * 0.55);
+    g.fillStyle = '#8A4A44'; g.font = `600 ${R * 0.075}px 'Source Sans 3', sans-serif`; g.fillText(date.toUpperCase(), cx, cy + R * 0.55);
   } else if (st === 4) {                  // digital
     g.fillStyle = '#E8EAEF'; g.font = `700 ${Math.min(W / 5.2, H / 2.4)}px "JetBrains Mono", monospace`; g.fillText(hh + ':' + mm, cx, cy - H * 0.08);
     g.fillStyle = '#2D8CEB'; g.font = `700 ${Math.min(W / 10, H / 5)}px "JetBrains Mono", monospace`; g.fillText(ss, cx, cy + H * 0.17);
-    g.fillStyle = '#9097A6'; g.font = `600 ${Math.min(W / 18, H / 12)}px Inter, sans-serif`; g.fillText(date, cx, cy + H * 0.33);
+    g.fillStyle = '#9097A6'; g.font = `600 ${Math.min(W / 18, H / 12)}px 'Source Sans 3', sans-serif`; g.fillText(date, cx, cy + H * 0.33);
   } else {                                // analog faces
     const P = [null, { face: '#F7F5EF', rim: '#1C1D21', ink: '#1A1A1A', hand: '#151515', sec: '#E0262B', nums: 'all' },
       { face: '#14161B', rim: '#2A2E37', ink: '#6B7280', hand: '#E8EAEF', sec: '#2D8CEB', nums: 'none' },
@@ -1273,10 +1273,10 @@ function drawClock(){
     for (let i = 0; i < 60; i++) { const big = i % 5 === 0; g.save(); g.translate(cx, cy); g.rotate(A(i / 60));
       g.strokeStyle = P.ink; g.lineWidth = big ? R * 0.028 : R * 0.01; if (P.glow && big) { g.shadowColor = P.ink; g.shadowBlur = R * 0.04; }
       g.beginPath(); g.moveTo(0, -R * 0.9); g.lineTo(0, -R * (big ? 0.78 : 0.85)); g.stroke(); g.restore(); }
-    if (P.nums !== 'none') { g.fillStyle = P.ink; g.font = `700 ${R * 0.15}px Inter, sans-serif`;
+    if (P.nums !== 'none') { g.fillStyle = P.ink; g.font = `700 ${R * 0.15}px 'Source Sans 3', sans-serif`;
       for (let n = 1; n <= 12; n++) { if (P.nums === 'quarters' && n % 3) continue; const a = A(n / 12) - Math.PI / 2; g.fillText(String(n), cx + Math.cos(a) * R * 0.64, cy + Math.sin(a) * R * 0.64); } }
-    g.fillStyle = st === 1 ? '#6B6B6B' : P.ink; g.font = `600 ${R * 0.07}px Inter, sans-serif`; g.fillText('RADIO', cx, cy - R * 0.32);
-    g.font = `600 ${R * 0.06}px Inter, sans-serif`; g.fillText(date, cx, cy + R * 0.36);
+    g.fillStyle = st === 1 ? '#6B6B6B' : P.ink; g.font = `600 ${R * 0.07}px 'Source Sans 3', sans-serif`; g.fillText('RADIO', cx, cy - R * 0.32);
+    g.font = `600 ${R * 0.06}px 'Source Sans 3', sans-serif`; g.fillText(date, cx, cy + R * 0.36);
     hand(g, cx, cy, A(hr / 12), R * 0.5, R * 0.06, P.hand, R * 0.08, P.glow ? P.hand : (st === 1 ? 'rgba(0,0,0,.25)' : null));
     hand(g, cx, cy, A(min / 60), R * 0.74, R * 0.04, P.hand, R * 0.1, P.glow ? P.hand : (st === 1 ? 'rgba(0,0,0,.25)' : null));
     hand(g, cx, cy, A(sec / 60), R * 0.84, R * 0.014, P.sec, R * 0.18, P.glow ? P.sec : null);
@@ -1841,7 +1841,7 @@ function csDraw(){
     g.strokeStyle = m.eqOn || m.lcOn ? '#2EE88A' : 'rgba(255,255,255,.35)'; g.lineWidth = 2.4 * d; g.lineJoin = 'round'; g.stroke(); }
   csPoints(m, W, H).forEach(p => { const sel = p.id === CS.sel, rr = (sel ? 12 : 10) * d;
     g.beginPath(); g.arc(p.x, p.y, rr, 0, Math.PI * 2); g.fillStyle = sel ? p.c : '#0B1220'; g.globalAlpha = p.on ? 1 : 0.45; g.fill(); g.lineWidth = 2.4 * d; g.strokeStyle = sel ? '#fff' : p.c; g.stroke();
-    g.fillStyle = sel ? '#06210F' : p.c; g.font = `700 ${(p.lab.length > 1 ? 8.5 : 10.5) * d}px Inter, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(p.lab, p.x, p.y + 0.5 * d); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.globalAlpha = 1; });
+    g.fillStyle = sel ? '#06210F' : p.c; g.font = `700 ${(p.lab.length > 1 ? 8.5 : 10.5) * d}px 'Source Sans 3', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(p.lab, p.x, p.y + 0.5 * d); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.globalAlpha = 1; });
   csTf();
 }
 function csTf(){
@@ -2215,3 +2215,7 @@ ACT.mobileApp = () => {
   document.addEventListener('keydown', e => { if (e.key === 'F11') { e.preventDefault(); toggle(); } });
   sync();
 })();
+
+// The opening slide-in animations keep their last frame "on" (fill: both), which keeps those parts on a GPU layer
+// where Chromium draws softer, greyscale text. Once each animation ends it is removed, so text renders crisp again.
+document.addEventListener('animationend', e => { if (/^gIn/.test(e.animationName)) e.target.style.animation = 'none'; });
