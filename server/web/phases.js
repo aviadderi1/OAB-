@@ -2204,3 +2204,14 @@ ACT.mobileApp = () => {
     if (dt.files && dt.files.length) addItems([...dt.files], at); });
   if (store.get('adjOpen', '0') === '1') setTimeout(() => open(true), 300);
 })();
+
+// ---------------- full screen button (left of the gear) – also F11 ----------------
+(() => {
+  const b = $('#fsBtn'); if (!b) return;
+  const sync = () => { const on = !!document.fullscreenElement; document.documentElement.classList.toggle('isFs', on); b.title = on ? 'Exit full screen (F11 / Esc)' : 'Full screen (F11)'; b.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen'); };
+  const toggle = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else document.documentElement.requestFullscreen().catch(() => toast('Full screen is not available here')); };
+  b.onclick = e => { e.stopPropagation(); toggle(); };
+  document.addEventListener('fullscreenchange', () => { sync(); setTimeout(() => dispatchEvent(new Event('resize')), 300); });
+  document.addEventListener('keydown', e => { if (e.key === 'F11') { e.preventDefault(); toggle(); } });
+  sync();
+})();
