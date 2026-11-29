@@ -516,7 +516,7 @@ def mp3_frames(data, pos=0):
 
 
 # ---------------- AutoDJ: plays its own list (or the music folder) when nobody is live ----------------
-autodj = {"playing": "", "playingId": "", "recent": collections.deque(maxlen=30)}
+autodj = {"playing": "", "playingId": "", "recent": collections.deque(maxlen=30), "error": "", "bad": {}}
 ADJ_FILE = os.path.join(DATA_DIR, "autodj.json")
 adj = {"items": [], "order": "seq", "repeat": True, "pos": 0}
 adj_lock = threading.Lock()
@@ -566,10 +566,26 @@ def adj_mp3(it):
         return out
 
 
+def adj_prepare():
+    """Convert the list's non-MP3 songs in the background, so AutoDJ never waits (or goes silent) on a conversion."""
+    def work():
+        for x in list(adj["items"]):
+            it = by_id.get(x["id"])
+            if it and not it["full"].lower().endswith(".mp3"):
+                try:
+                    adj_mp3(it)
+                except Exception as e:
+                    autodj["bad"][x["id"]] = time.time()
+                    autodj["error"] = "Could not prepare %s: %s" % (it["title"], str(e)[:80])
+                    yt_log(["[AutoDJ] " + autodj["error"]])
+    threading.Thread(target=work, daemon=True).start()
+
+
 def adj_next():
     """The next song from the AutoDJ list, or None when the list is empty / finished."""
     with adj_lock:
-        items = [x for x in adj["items"] if x["id"] in by_id]
+        now = time.time()
+        items = [x for x in adj["items"] if x["id"] in by_id and now - autodj["bad"].get(x["id"], 0) > 600]
         if not items:
             return None
         if adj["order"] == "shuffle":
@@ -589,12 +605,14 @@ def adj_state():
     with adj_lock:
         items = [dict(x, missing=x["id"] not in by_id) for x in adj["items"]]
         return {"items": items, "order": adj["order"], "repeat": adj["repeat"], "pos": adj["pos"],
-                "enabled": bool(cfg.get("autodj")), "playing": autodj["playing"], "playingId": autodj["playingId"],
+                "enabled": bool(cfg.get("autodj")), "playing": autodj["playing"], "playingId": autodj["playingId"], "error": autodj["error"],
+                "source": st["source"] if on_air() else "", "listeners": len(listeners),
                 "live": live_source_active()}
 
 
 def autodj_loop():
     adj_load()
+    adj_prepare()
     clock0, sent = 0.0, 0.0
     while True:
         time.sleep(0.5)
@@ -616,8 +634,13 @@ def autodj_loop():
         try:
             with open(adj_mp3(it), "rb") as f:
                 data = f.read()
-        except Exception:
-            time.sleep(1)
+            if it["id"] in autodj["bad"]:
+                autodj["bad"].pop(it["id"], None)
+        except Exception as e:
+            autodj["bad"][it["id"]] = time.time()        # skip it for 10 minutes; the next song plays at once
+            autodj["error"] = "Could not play %s: %s" % (it["title"], str(e)[:80])
+            yt_log(["[AutoDJ] " + autodj["error"]])
+            time.sleep(0.2)
             continue
         autodj["playing"], autodj["playingId"] = it["title"], it["id"]
         set_meta(it["title"], it["artist"])
@@ -1907,6 +1930,8 @@ class Handler(BaseHTTPRequestHandler):
                     if d["next"] in uids:
                         adj["pos"] = uids.index(d["next"])
                 adj_save()
+            autodj["error"] = ""
+            adj_prepare()
             if "enabled" in d:
                 cfg["autodj"] = bool(d["enabled"])
                 save_config()

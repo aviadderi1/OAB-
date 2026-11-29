@@ -4141,7 +4141,7 @@ ACT.mobileApp = () => {
   function render(){
     if (!document.body.classList.contains('adjOn')) return;
     const st = $('#adjState');
-    if (!A.enabled) { st.textContent = 'OFF'; st.className = ''; } else if (A.live) { st.textContent = 'STANDBY · YOU ARE LIVE'; st.className = 'wait'; }
+    if (!A.enabled) { st.textContent = 'OFF'; st.className = ''; } else if (A.live) { st.textContent = 'STANDBY · ' + (A.source && A.source !== 'AutoDJ' ? A.source.toUpperCase() + ' IS LIVE' : 'YOU ARE LIVE'); st.className = 'wait'; }
     else if (A.playing) { st.textContent = 'PLAYING'; st.className = 'play'; } else { st.textContent = 'READY'; st.className = ''; }
     $('#adjOn').classList.toggle('on', !!A.enabled);
     $$('#adjCard [data-o]').forEach(b => b.classList.toggle('on', b.dataset.o === A.order)); $('#adjRep').classList.toggle('on', !!A.repeat);
@@ -4152,6 +4152,7 @@ ACT.mobileApp = () => {
     const tot = A.items.reduce((a, x) => a + (x.dur || 0), 0);
     $('#adjCount').textContent = A.items.length + (A.items.length === 1 ? ' song · ' : ' songs · ') + (tot >= 3600 ? Math.floor(tot / 3600) + ':' + String(Math.floor(tot / 60) % 60).padStart(2, '0') + ':' + String(tot % 60).padStart(2, '0') : fmt(tot));
     const nx = nextI > -1 ? A.items[nextI] : null;
+    if (A.error) { $('#adjNext').innerHTML = `<span style="color:#FF8A8A">${esc(A.error)}</span>`; return; }
     $('#adjNext').innerHTML = A.playing ? `On AutoDJ: <b>${esc(cleanT(A.playing))}</b>` : nx ? `Next on AutoDJ: <b>${esc(nx.title)}</b>` : A.order === 'shuffle' && A.items.length ? 'Shuffle' : '';
   }
   setInterval(() => { if (document.body.classList.contains('adjOn')) load(); }, 4000);
