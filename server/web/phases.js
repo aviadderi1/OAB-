@@ -2113,6 +2113,7 @@ ACT.mobileApp = () => {
   // so its layout size is used (not its animated box), with the last good size or a safe default as fallback.
   let good = store.get('adjBox', null);
   const place = () => {
+    if (document.body.classList.contains('leftStack')) return window.layoutLeft && layoutLeft();
     const pl = document.querySelector('.main>.plCard'), m = $('.main').getBoundingClientRect();
     let box = null;
     if (pl && !document.body.classList.contains('plOff') && pl.offsetWidth > 320 && pl.offsetHeight > 300) {
@@ -2123,11 +2124,11 @@ ACT.mobileApp = () => {
     const w = Math.max(400, Math.min(box.w, innerWidth * 0.45)), h = Math.max(320, Math.min(box.h, innerHeight - m.top - box.top - 120));
     card.style.top = (m.top + box.top) + 'px'; card.style.height = h + 'px'; card.style.width = w + 'px'; card.style.left = Math.max(8, box.gap) + 'px'; };
   const open = on => { document.body.classList.toggle('adjOn', on); btn.classList.toggle('open', on); store.set('adjOpen', on ? '1' : '0');
-    if (on) { try { if (VIEW.req) setReqCol(false); if (VIEW.lib) setLibCol(false); } catch(e){} place(); setTimeout(place, 500); setTimeout(place, 1500); load(); } };
+    if (on) { place(); setTimeout(place, 500); setTimeout(place, 1500); load(); } if (window.layoutLeft) layoutLeft(); };
   btn.onclick = () => open(!document.body.classList.contains('adjOn'));
   $('#adjX').onclick = () => open(false);
-  ['#reqTop', '#libTop'].forEach(s => { const b = $(s); if (b) b.addEventListener('click', () => { if (document.body.classList.contains('adjOn')) open(false); }, true); });
-  addEventListener('resize', () => { if (document.body.classList.contains('adjOn')) place(); });
+  addEventListener('resize', () => { if (document.body.classList.contains('adjOn')) place(); if (window.layoutLeft) layoutLeft(); });
+  window.adjPlace = place;
   async function load(){ try { A = await (await fetch('/api/autodj', { cache: 'no-store' })).json(); } catch(e){} render(); }
   async function send(body){ try { const r = await api('/api/autodj', body); if (r.status === 401) return toast('Wrong password (Settings → Options)'); A = await r.json(); } catch(e){ toast('Server not running'); } render(); }
   const saveItems = () => send({ items: A.items });
@@ -2347,3 +2348,28 @@ function amLevel(inp){
   ACT.duckSettings = async () => { await openOptions('outputs'); setTimeout(() => { const el = $('#duckSec'); if (el) el.scrollIntoView({ block: 'start' }); }, 120); };
   ACT.optMics = optGo('outputs'); ACT.optLine = optGo('outputs'); ACT.micSettings = ACT.duckSettings;
 })();
+
+// ---------------- LCD wall clock above the lamp: time, seconds, date and day ----------------
+(() => {
+  const D = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'], p2 = n => String(n).padStart(2, '0');
+  const tick = () => { const n = new Date(); $('#wcHM').textContent = p2(n.getHours()) + ':' + p2(n.getMinutes()); $('#wcS').textContent = p2(n.getSeconds());
+    $('#wcD').textContent = p2(n.getDate()) + '-' + p2(n.getMonth() + 1) + '-' + n.getFullYear(); $('#wcW').textContent = D[n.getDay()]; };
+  if ($('#wallClock')) { tick(); setInterval(tick, 1000 - Date.now() % 1000 > 0 ? 250 : 250); }
+})();
+
+// ---------------- windows on the left (Requests, Library, AutoDJ) open one under the other ----------------
+function layoutLeft(){
+  const wins = [];
+  if (VIEW.req) wins.push($('#reqAside'));
+  if (VIEW.lib) wins.push($('#libCol'));
+  if (document.body.classList.contains('adjOn')) wins.push($('#adjCard'));
+  const all = [$('#reqAside'), $('#libCol'), $('#adjCard')].filter(Boolean);
+  const stack = wins.length > 1;
+  document.body.classList.toggle('leftStack', stack);
+  all.forEach(w => { if (!wins.includes(w) || !stack) { if (w.id !== 'adjCard') ['top', 'bottom', 'height', 'left', 'width'].forEach(k => w.style[k] = ''); } });
+  if (!stack) { if (document.body.classList.contains('adjOn') && window.adjPlace) { document.body.classList.remove('leftStack'); adjPlace(); } return; }
+  const z = window.UIZ || 1, top = 76, bottom = 200, gap = 10, H = innerHeight / z - top - bottom, h = Math.max(140, (H - gap * (wins.length - 1)) / wins.length);
+  wins.forEach((w, i) => { w.style.left = '14px'; w.style.width = '400px'; w.style.top = (top + i * (h + gap)) + 'px'; w.style.height = h + 'px'; w.style.bottom = 'auto'; });
+}
+{ const _r = setReqCol; setReqCol = function(on){ _r(on); layoutLeft(); }; const _l = setLibCol; setLibCol = function(on){ _l(on); layoutLeft(); }; }
+setTimeout(layoutLeft, 400);

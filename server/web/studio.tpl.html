@@ -445,12 +445,12 @@ html.glass .micbtn:hover .mi{border-color:rgba(255,255,255,.8);background:rgba(2
 html.glass .micbtn.on .mi{background:rgba(46,232,138,.05);border:2px solid transparent;animation:none;box-shadow:0 0 14px rgba(46,232,138,.35)}
 html.glass .micbtn::after{content:attr(aria-label);position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);height:30px;min-width:96px;padding:0 14px;box-sizing:border-box;border-radius:15px;display:flex;align-items:center;justify-content:center;white-space:nowrap;background:rgba(10,13,19,.7);border:1px solid rgba(255,255,255,.25);color:#C8CFDA;font:700 12px 'Source Sans 3','OAB Hebrew',sans-serif;letter-spacing:1px}
 html.glass .micbtn.on::after{content:"● " attr(aria-label) " · LIVE";background:#12301F;border-color:#2EE88A;color:#6FF0A8;box-shadow:0 0 14px rgba(46,232,138,.4)}
-html.glass body:has(.main:not(.noLib):not(.noReq)) .micbtn,html.glass body:has(.main:not(.noLib):not(.noReq)) .micbtn{position:relative;width:88px;height:88px}
-html.glass body:has(.main:not(.noLib):not(.noReq)) #micCard .micbtn,html.glass body:has(.main:not(.noLib):not(.noReq)) #micCard .micbtn{left:auto!important;top:auto!important}
-html.glass body:has(.main:not(.noLib):not(.noReq)) .micbtn .mi,html.glass body:has(.main:not(.noLib):not(.noReq)) .micbtn .mi{background:rgba(10,13,19,.55)}
-html.glass body:has(.main:not(.noLib):not(.noReq)) .micbtn .mi svg,html.glass body:has(.main:not(.noLib):not(.noReq)) .micbtn .mi svg{opacity:.7;color:#C9CDD6}
-html.glass body:has(.main:not(.noLib):not(.noReq)) .micbtn.on .mi svg,html.glass body:has(.main:not(.noLib):not(.noReq)) .micbtn.on .mi svg{color:#6FF0A8;opacity:1}
-html.glass body:has(.main:not(.noLib):not(.noReq)) #micCard .micTop,html.glass body:has(.main:not(.noLib):not(.noReq)) #micCard .micTop{gap:22px;justify-content:flex-start;padding:4px 4px 44px 22px}
+html.glass body:not(.leftStack):has(.main:not(.noLib):not(.noReq)) .micbtn,html.glass body:not(.leftStack):has(.main:not(.noLib):not(.noReq)) .micbtn{position:relative;width:88px;height:88px}
+html.glass body:not(.leftStack):has(.main:not(.noLib):not(.noReq)) #micCard .micbtn,html.glass body:not(.leftStack):has(.main:not(.noLib):not(.noReq)) #micCard .micbtn{left:auto!important;top:auto!important}
+html.glass body:not(.leftStack):has(.main:not(.noLib):not(.noReq)) .micbtn .mi,html.glass body:not(.leftStack):has(.main:not(.noLib):not(.noReq)) .micbtn .mi{background:rgba(10,13,19,.55)}
+html.glass body:not(.leftStack):has(.main:not(.noLib):not(.noReq)) .micbtn .mi svg,html.glass body:not(.leftStack):has(.main:not(.noLib):not(.noReq)) .micbtn .mi svg{opacity:.7;color:#C9CDD6}
+html.glass body:not(.leftStack):has(.main:not(.noLib):not(.noReq)) .micbtn.on .mi svg,html.glass body:not(.leftStack):has(.main:not(.noLib):not(.noReq)) .micbtn.on .mi svg{color:#6FF0A8;opacity:1}
+html.glass body:not(.leftStack):has(.main:not(.noLib):not(.noReq)) #micCard .micTop,html.glass body:not(.leftStack):has(.main:not(.noLib):not(.noReq)) #micCard .micTop{gap:22px;justify-content:flex-start;padding:4px 4px 44px 22px}
 /* bottom dock: LED meter | stop prev play next volume | 8 hot buttons */
 html.glass .transport{grid-area:dock;position:relative;margin:4px 0 0;height:186px;box-sizing:border-box;padding:69px 24px 0 18px;align-items:start;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 120' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='f' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%230D1424' stop-opacity='.80'/%3E%3Cstop offset='1' stop-color='%2305070D' stop-opacity='.94'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 120 L0 46 C 320 4, 1120 4, 1440 46 L1440 120 Z' fill='url%28%23f%29'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;border:0}
 html.glass .transport>.tpBtns{align-self:start;position:relative;z-index:1}
@@ -702,6 +702,31 @@ html.glass #bAutoMic,#bAutoMic{position:relative;order:5;width:42px;height:42px;
 .amMeter .amTrack b{position:absolute;top:-6px;width:3px;height:20px;margin-left:-1px;border-radius:2px;background:#fff;box-shadow:0 0 6px #fff;pointer-events:none}
 .amMeter input[type=range]{position:absolute;left:0;right:56px;top:-6px;height:20px;opacity:0;cursor:ew-resize;margin:0}
 label[for="monMode"]{align-self:start;padding-top:8px}
+
+/* ---- LCD wall clock in a wooden frame, on the wall above the lamp ---- */
+@font-face{font-family:'DSEG7';src:url(/fonts/DSEG7Classic-Bold.woff2) format('woff2')}
+@font-face{font-family:'DSEG14';src:url(/fonts/DSEG14Classic-Bold.woff2) format('woff2')}
+#wallClock{display:none}
+html.glass #wallClock{display:block;position:fixed;z-index:2;pointer-events:none;left:calc(calc(50 * var(--vw)) - 76 * var(--gs));top:calc(calc(50 * var(--vh)) - 268 * var(--gs));width:calc(176 * var(--gs));height:calc(96 * var(--gs));
+  padding:calc(9 * var(--gs));box-sizing:border-box;border-radius:calc(4 * var(--gs));background:url(/wood.jpg) center/calc(260 * var(--gs)) auto;
+  box-shadow:inset 0 0 0 calc(.6 * var(--gs)) rgba(255,214,160,.35),inset 0 calc(1.2 * var(--gs)) calc(1 * var(--gs)) rgba(255,220,170,.35),inset 0 calc(-2 * var(--gs)) calc(3 * var(--gs)) rgba(0,0,0,.55),
+    0 calc(-4 * var(--gs)) calc(10 * var(--gs)) rgba(0,0,0,.55),calc(3 * var(--gs)) calc(5 * var(--gs)) calc(9 * var(--gs)) rgba(0,0,0,.45)}
+html.glass #wallClock::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(0deg,rgba(255,170,90,.32),rgba(255,170,90,0) 45%)}
+#wallClock .wcBev{position:absolute;inset:calc(7 * var(--gs));border-radius:calc(2 * var(--gs));box-shadow:inset 0 0 0 calc(1.4 * var(--gs)) #2B1A0E,inset calc(1 * var(--gs)) calc(1.5 * var(--gs)) calc(2 * var(--gs)) rgba(0,0,0,.8)}
+#wallClock .wcLcd{position:relative;width:100%;height:100%;border-radius:calc(1.5 * var(--gs));overflow:hidden;
+  background:linear-gradient(170deg,#AEB8B9 0%,#949FA0 45%,#808B8C 100%);box-shadow:inset 0 calc(1 * var(--gs)) calc(3 * var(--gs)) rgba(0,0,0,.55);color:#1A1F21;font-family:'DSEG7',monospace}
+#wallClock .wcLcd::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.08) 38%,rgba(255,255,255,0) 39%,rgba(255,255,255,0) 100%);z-index:3}
+#wallClock .wcLcd::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(255,160,80,.18),rgba(255,160,80,0) 55%);z-index:3}
+#wallClock .wcSeg{position:absolute;white-space:nowrap;line-height:1;color:#1A1F21;background:none;text-shadow:none;letter-spacing:0}
+#wallClock .wcSeg .wcG{position:absolute;left:0;top:0;opacity:.08;color:#1A1F21;background:none}
+#wallClock .wcWd .wcG,#wallClock .wcSs .wcG{left:auto;right:0}
+#wallClock .wcHm{left:calc(9 * var(--gs));top:calc(10 * var(--gs));font-size:calc(32 * var(--gs))}
+#wallClock .wcSs{right:calc(8 * var(--gs));top:calc(27 * var(--gs));font-size:calc(15 * var(--gs))}
+#wallClock .wcDt{left:calc(9 * var(--gs));top:calc(56 * var(--gs));font-size:calc(9 * var(--gs))}
+#wallClock .wcWd{right:calc(8 * var(--gs));top:calc(56 * var(--gs));font-size:calc(9 * var(--gs));font-family:'DSEG14',monospace}
+#wallClock .wcTag{position:absolute;right:calc(9 * var(--gs));top:calc(7 * var(--gs));font:700 calc(6 * var(--gs)) 'Source Sans 3',sans-serif;letter-spacing:.5px;color:#1A1F21;opacity:.85}
+html.glass body.leftStack .main:not(.noReq) #libCol{left:14px}
+html.glass body.leftStack #adjCard{padding:12px 12px 12px 10px}
 /*ENDGLASS*/
 </style>
 </head>
@@ -769,6 +794,12 @@ label[for="monMode"]{align-self:start;padding-top:8px}
 <div class="ledbar"><span class="lbl" style="font-size:9.5px;line-height:11px;text-align:center">L<br>R</span><canvas id="ledM"></canvas><span class="mono" id="ledDb" style="font-size:11px;min-width:58px;text-align:right">−∞ dB</span></div>
 <div class="card" id="micCard" style="padding:8px 10px;display:flex;flex-direction:column;gap:6px;justify-content:center;position:relative">
 <div class="microw micTop">
+<div id="wallClock" aria-hidden="true"><span class="wcBev"></span><div class="wcLcd">
+<span class="wcSeg wcHm"><span class="wcG">88:88</span><span id="wcHM">00:00</span></span>
+<span class="wcSeg wcSs"><span class="wcG">88</span><span id="wcS">00</span></span>
+<span class="wcSeg wcDt"><span class="wcG">88-88-8888</span><span id="wcD">01-01-2026</span></span>
+<span class="wcSeg wcWd"><span class="wcG">~~~~~~~~~</span><span id="wcW">MONDAY</span></span>
+<span class="wcTag">24H</span></div></div>
 <button class="micbtn" id="mic1" title="MIC 1 on / off (Space)" aria-label="MIC 1"><span class="mi"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11.5" rx="3" fill="currentColor" fill-opacity=".18"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></svg></span><span class="ms" hidden>OFF</span></button>
 
 <button class="linkbtn" id="micLink" aria-pressed="false" title="LINK: both microphones switch together" aria-label="Link MIC 1 and MIC 2"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
