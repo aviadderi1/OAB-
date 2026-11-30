@@ -727,6 +727,26 @@ html.glass #wallClock::after{content:"";position:absolute;inset:0;border-radius:
 #wallClock .wcTag{position:absolute;right:calc(9 * var(--gs));top:calc(7 * var(--gs));font:700 calc(6 * var(--gs)) 'Source Sans 3',sans-serif;letter-spacing:.5px;color:#1A1F21;opacity:.85}
 html.glass body.leftStack .main:not(.noReq) #libCol{left:14px}
 html.glass body.leftStack #adjCard{padding:12px 12px 12px 10px}
+/* toolbar clock removed – the wall clock shows the time */
+#clock{display:none!important}
+/* Roller window */
+#rollWin{position:fixed;left:50%;top:90px;transform:translateX(-50%);width:min(640px,92vw);z-index:60;background:rgba(12,18,28,.97);border:1px solid rgba(200,225,255,.22);border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.7);padding:16px 18px;color:#d6d6d6}
+#rollWin[hidden]{display:none}
+#rollWin .rwH{display:flex;align-items:center;gap:10px}#rollWin .rwH b{font-size:15px;color:#ececec;font-weight:600}
+#rollWin .rwX{margin-left:auto;background:none;border:0;color:#8a94a3;font-size:15px;cursor:pointer}#rollWin .rwX:hover{color:#fff}
+.rwBadge{font:700 10.5px 'Source Sans 3',sans-serif;letter-spacing:.5px;padding:2px 8px;border-radius:5px;background:rgba(46,232,138,.14);border:1px solid rgba(46,232,138,.5);color:#6FF0A8}.rwBadge.off{background:none;border-color:#3d3d3d;color:#8a94a3}
+#rollWin .rwL{font-size:11px;letter-spacing:1.5px;color:#8a94a3;margin:14px 0 6px;font-weight:600}
+#rwText{width:100%;box-sizing:border-box;height:96px;border-radius:4px;border:1px solid #3d3d3d;background:#161b24;color:#ececec;padding:8px 10px;font:15px 'OAB Hebrew','Source Sans 3',sans-serif;resize:vertical;outline:none}#rwText:focus{border-color:#2d8ceb}
+#rollWin .rwRow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px}
+.rwSeg{display:inline-flex;border:1px solid #3d3d3d;border-radius:4px;overflow:hidden}.rwSeg button{border:0;padding:4px 10px;background:#2a2a2a;color:#bbb;cursor:pointer;font:inherit}.rwSeg button.on{background:#2d8ceb;color:#fff}
+.rwSw{width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.18);cursor:pointer;margin-right:4px;vertical-align:middle}.rwSw.on{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.2)}
+.rwChip{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:14px;border:1px solid #3d3d3d;background:#2a2a2a;color:#ccc;font:600 13px 'OAB Hebrew','Source Sans 3',sans-serif;cursor:pointer}.rwChip:hover{border-color:#4a4a4a;color:#fff}
+.rwChip.on{background:#2d8ceb;border-color:#2d8ceb;color:#fff}.rwChip i{font-style:normal;font-size:10px;opacity:.65}.rwChip i:hover{opacity:1;color:#FFB3B5}
+.rwNew{display:inline-flex;align-items:center;border:1px dashed #5a6372;border-radius:14px;padding:0 4px 0 10px}.rwNew input{background:none;border:0;color:#ececec;width:110px;font:13px 'OAB Hebrew','Source Sans 3',sans-serif;outline:none}.rwNew button{background:none;border:0;font:600 12px 'Source Sans 3',sans-serif;color:#6FF0A8;padding:3px 6px;cursor:pointer}
+.rwPrev{position:relative;height:40px;border-radius:6px;overflow:hidden;display:flex;align-items:stretch;direction:rtl;background:var(--rc,#E5484D)}
+.rwPrev .rTag{flex:none;display:flex;align-items:center;padding:0 12px;font:700 14px 'OAB Hebrew',sans-serif;color:#fff;background:rgba(0,0,0,.32)}.rwPrev .rTag:empty{display:none}
+.rwPrev .rWin{position:relative;flex:1;overflow:hidden}.rwPrev .rRun{position:absolute;top:0;bottom:0;display:flex;align-items:center;white-space:nowrap;color:#fff;font:600 16px 'OAB Hebrew','Source Sans 3',sans-serif}
+#rollWin .rwActs{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 /*ENDGLASS*/
 </style>
 </head>

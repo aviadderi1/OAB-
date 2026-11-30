@@ -55,6 +55,13 @@ input[type=range]{flex:1;accent-color:var(--acc);direction:ltr}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .gate{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,9,11,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .gate.hide{display:none}
+.roll{position:fixed;left:0;right:0;bottom:0;z-index:50;height:42px;display:flex;align-items:stretch;direction:rtl;background:var(--rc,#E5484D);box-shadow:0 -6px 20px rgba(0,0,0,.45);padding-bottom:env(safe-area-inset-bottom)}
+.roll[hidden]{display:none}
+.roll .rTag{flex:none;display:flex;align-items:center;padding:0 14px;font:700 15px Heebo,sans-serif;color:#fff;background:rgba(0,0,0,.32)}
+.roll .rTag:empty{display:none}
+.roll .rWin{position:relative;flex:1;overflow:hidden}
+.roll .rRun{position:absolute;top:0;bottom:0;right:0;display:flex;align-items:center;white-space:nowrap;color:#fff;font:600 17px Heebo,sans-serif;will-change:transform}
+body.hasRoll{padding-bottom:48px}
 .msgOv{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(6,8,12,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}.msgOv.on{display:flex;animation:msgIn .25s ease-out}
 .msgCard{width:min(380px,100%);background:var(--panel);border:1px solid var(--line2);border-radius:22px;padding:24px 22px 18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6)}
 .msgIco{width:58px;height:58px;margin:0 auto 10px;border-radius:50%;background:rgba(45,140,235,.14);color:#8CC2FF;display:flex;align-items:center;justify-content:center}
@@ -85,6 +92,7 @@ input[type=range]{flex:1;accent-color:var(--acc);direction:ltr}
 </style>
 </head>
 <body>
+<div class="roll" id="roll" aria-live="off" hidden><span class="rTag" id="rTag"></span><div class="rWin"><span class="rRun" id="rRun"></span></div></div>
 <div class="msgOv" id="msgOv" role="dialog" aria-modal="true" aria-labelledby="msgH"><div class="msgCard">
 <div class="msgIco"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="m3.5 6.5 8.5 6 8.5-6"/></svg></div>
 <div class="msgH" id="msgH">הודעה מהשידור · OAB</div>
@@ -232,7 +240,7 @@ function setLogo(v){ if (v === logoV) return; logoV = v; document.querySelectorA
 async function poll(){
   try {
     const s = await (await fetch('/api/status', { cache: 'no-store' })).json();
-    showMsg(s.msg); setLogo(s.logoV || 0);
+    showMsg(s.msg); setLogo(s.logoV || 0); setRoller(s.roller);
     $('#live').classList.toggle('on', s.onAir);
     $('#liveT').textContent = s.onAir ? 'בשידור חי' : 'לא בשידור';
     const ad = s.title === 'Commercial break';
@@ -241,6 +249,23 @@ async function poll(){
     else { c.style.backgroundImage = ''; c.style.backgroundColor = '#0B1424'; c.style.backgroundImage = `url('${LOGO_URL()}')`; c.style.backgroundSize = '92%'; c.style.backgroundPosition = 'center'; c.style.backgroundRepeat = 'no-repeat'; $('#ini').textContent = ''; }
     if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: 'OAB · שידור חי', artist: '', artwork: [{ src: logoV ? LOGO_URL() : '/icon-512.png', sizes: '512x512' }] });
   } catch(e) { $('#liveT').textContent = 'אין חיבור'; }
+}
+// roller: the studio's running text at the bottom of the player (Hebrew runs left → right)
+let rollId = 0, rollAnim = null;
+function setRoller(r){
+  const el = $('#roll');
+  if (!r || !r.on || !r.lines || !r.lines.length) { el.hidden = true; document.body.classList.remove('hasRoll'); rollId = 0; if (rollAnim) rollAnim.cancel(); return; }
+  if (r.id === rollId) return; rollId = r.id;
+  el.hidden = false; document.body.classList.add('hasRoll'); el.style.setProperty('--rc', r.color || '#E5484D');
+  $('#rTag').textContent = r.tag || '';
+  const run = $('#rRun'); run.textContent = r.lines.join('   ✦   ') + '   ✦   ';
+  const rtl = /[\u0590-\u05FF\u0600-\u06FF]/.test(run.textContent);
+  requestAnimationFrame(() => { const W = run.parentElement.offsetWidth, w = run.offsetWidth, pps = { slow: 45, normal: 75, fast: 120 }[r.speed] || 75;
+    if (rollAnim) rollAnim.cancel();
+    const from = rtl ? -w : W, to = rtl ? W : -w;            // Hebrew enters from the left, English from the right
+    run.style.right = rtl ? 'auto' : ''; run.style.left = rtl ? '0' : '';
+    rollAnim = run.animate([{ transform: `translateX(${rtl ? from : W}px)` }, { transform: `translateX(${rtl ? to : -w}px)` }], { duration: (W + w) / pps * 1000, iterations: Infinity });
+    if (!rtl) { run.style.right = 'auto'; run.style.left = '0'; } });
 }
 setInterval(poll, 4000); poll();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

@@ -2373,3 +2373,65 @@ function layoutLeft(){
 }
 { const _r = setReqCol; setReqCol = function(on){ _r(on); layoutLeft(); }; const _l = setLibCol; setLibCol = function(on){ _l(on); layoutLeft(); }; }
 setTimeout(layoutLeft, 400);
+
+// ---------------- Roller: running text at the bottom of every listener's player ----------------
+(() => {
+  const anchor = $('#adjTop'); if (!anchor) return;
+  const btn = document.createElement('button'); btn.className = anchor.className.replace(/\bopen\b/, ''); btn.id = 'rollTop';
+  btn.title = 'Roller – running text for the listeners'; btn.setAttribute('aria-label', 'Roller');
+  btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h9M17 10l2 2-2 2"/></svg>Roller';
+  anchor.after(btn);
+  const FIXED = ['חדשות', 'OAB'], COLORS = ['#E5484D', '#2D8CEB', '#22C55E', '#F5A524', '#111317'];
+  let C; try { C = Object.assign({ text: '', speed: 'normal', color: '#E5484D', tag: 'חדשות' }, JSON.parse(store.get('rollCfg', '{}'))); } catch(e){ C = { text: '', speed: 'normal', color: '#E5484D', tag: 'חדשות' }; }
+  let TAGS; try { TAGS = JSON.parse(store.get('rollTags', '[]')); } catch(e){ TAGS = []; }
+  let liveOn = false;
+  const save = () => { store.set('rollCfg', JSON.stringify(C)); store.set('rollTags', JSON.stringify(TAGS)); };
+  const w = document.createElement('div'); w.id = 'rollWin'; w.hidden = true; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Roller');
+  w.innerHTML = `<div class="rwH"><b>Roller – text for listeners</b><span id="rwLive"></span><button class="rwX" id="rwX" aria-label="Close">✕</button></div>
+    <div class="rwL">TEXT – EACH LINE IS ONE ITEM</div><textarea id="rwText" dir="auto" placeholder="ברוכים הבאים לרדיו OAB"></textarea>
+    <div class="rwL">OPTIONS</div><div class="rwRow">Speed <span class="rwSeg" id="rwSpeed"><button data-v="slow">Slow</button><button data-v="normal">Normal</button><button data-v="fast">Fast</button></span>
+      <span style="margin-left:10px">Color</span> <span id="rwColors">${COLORS.map(c => `<button class="rwSw" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}</span></div>
+    <div class="rwL">LABEL – CHOOSE ONE, OR MAKE YOUR OWN</div><div class="rwRow" id="rwTags"></div>
+    <div class="rwL">PREVIEW – AS LISTENERS SEE IT</div><div class="rwPrev" id="rwPrev"><span class="rTag" id="rwPTag"></span><div class="rWin"><span class="rRun" id="rwPRun"></span></div></div>
+    <div class="rwActs"><button class="btn" id="rwHide">Hide from listeners</button><button class="btn pri" id="rwSend">Send to listeners</button></div>`;
+  document.body.appendChild(w);
+  const lines = () => C.text.split(/\n/).map(x => x.trim()).filter(Boolean);
+  let anim = null;
+  function preview(){
+    const box = $('#rwPrev'); box.style.setProperty('--rc', C.color);
+    $('#rwPTag').textContent = C.tag || '';
+    const run = $('#rwPRun'), L = lines(); run.textContent = L.length ? L.join('   ✦   ') + '   ✦   ' : 'Type the text above…';
+    const rtl = /[֐-׿]/.test(run.textContent); box.style.direction = 'rtl';
+    if (anim) anim.cancel();
+    requestAnimationFrame(() => { const W = run.parentElement.offsetWidth, wd = run.offsetWidth, pps = { slow: 45, normal: 75, fast: 120 }[C.speed] || 75;
+      run.style.left = '0'; run.style.right = 'auto';
+      anim = run.animate([{ transform: `translateX(${rtl ? -wd : W}px)` }, { transform: `translateX(${rtl ? W : -wd}px)` }], { duration: (W + wd) / pps * 1000, iterations: Infinity }); });
+  }
+  function render(){
+    $('#rwText').value = C.text;
+    $$('#rwSpeed button').forEach(b => b.classList.toggle('on', b.dataset.v === C.speed));
+    $$('#rwColors .rwSw').forEach(b => b.classList.toggle('on', b.dataset.c === C.color));
+    const all = FIXED.concat(TAGS);
+    $('#rwTags').innerHTML = all.map(t => `<span class="rwChip ${C.tag === t ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}${TAGS.includes(t) ? `<i data-del="${esc(t)}" title="Delete this label">✕</i>` : ''}</span>`).join('')
+      + `<span class="rwChip ${!C.tag ? 'on' : ''}" data-t="">ללא תגית</span><span class="rwNew"><input id="rwNewIn" dir="auto" placeholder="תגית חדשה…" maxlength="30"><button id="rwNewB">+ Add</button></span>`;
+    $('#rwLive').innerHTML = liveOn ? '<span class="rwBadge">LIVE ON LISTENERS</span>' : '<span class="rwBadge off">NOT SHOWN</span>';
+    preview();
+  }
+  const addTag = () => { const t = $('#rwNewIn').value.trim().slice(0, 30); if (!t) return; if (!FIXED.includes(t) && !TAGS.includes(t)) TAGS.push(t); C.tag = t; save(); render(); };
+  w.addEventListener('click', e => {
+    const d = e.target.closest('[data-del]'); if (d) { e.stopPropagation(); TAGS = TAGS.filter(t => t !== d.dataset.del); if (C.tag === d.dataset.del) C.tag = FIXED[0]; save(); return render(); }
+    const t = e.target.closest('.rwChip'); if (t) { C.tag = t.dataset.t; save(); return render(); }
+    const sp = e.target.closest('#rwSpeed button'); if (sp) { C.speed = sp.dataset.v; save(); return render(); }
+    const co = e.target.closest('.rwSw'); if (co) { C.color = co.dataset.c; save(); return render(); }
+    if (e.target.id === 'rwNewB') return addTag();
+  });
+  w.addEventListener('keydown', e => { if (e.target.id === 'rwNewIn' && e.key === 'Enter') { e.preventDefault(); addTag(); } if (e.key === 'Escape') open(false); e.stopPropagation(); });
+  $('#rwText').addEventListener('input', () => { C.text = $('#rwText').value; save(); clearTimeout(w._t); w._t = setTimeout(preview, 250); });
+  const send = async on => { if (on && !lines().length) return toast('Write the roller text first');
+    try { const r = await api('/api/roller', { on, lines: lines(), speed: C.speed, color: C.color, tag: C.tag }); if (r.status === 401) return toast('Wrong password (Settings → Options)'); const d = await r.json(); liveOn = !!(d.roller && d.roller.on); render(); toast(on ? 'The roller runs on every listener’s player' : 'Roller hidden from listeners'); } catch(e){ toast('Server not running'); } };
+  $('#rwSend').onclick = () => send(true);
+  $('#rwHide').onclick = () => send(false);
+  const open = on => { w.hidden = !on; btn.classList.toggle('open', on); if (on) { render(); fetch('/api/status', { cache: 'no-store' }).then(r => r.json()).then(s => { liveOn = !!s.roller; render(); }).catch(() => {}); setTimeout(() => $('#rwText').focus(), 50); } else if (anim) anim.cancel(); };
+  btn.onclick = () => open(w.hidden);
+  $('#rwX').onclick = () => open(false);
+})();

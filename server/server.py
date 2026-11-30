@@ -969,6 +969,7 @@ def status():
         m = station_msg if station_msg["text"] and time.time() - station_msg["t"] < MSG_TTL else None
         return {
             "msg": {"id": m["id"], "text": m["text"], "font": m.get("font", "Heebo"), "time": time.strftime("%H:%M", time.localtime(m["t"]))} if m else None,
+            "roller": cfg.get("roller") if (cfg.get("roller") or {}).get("on") else None,
             "station": STATION, "version": VERSION, "logoV": cfg.get("logoV", 0) if os.path.isfile(LOGO_FILE) else 0,
             "onAir": on_air(),
             "listeners": len(listeners),
@@ -1820,6 +1821,14 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     broadcast(data, self.headers.get("X-Radio-Source") or "Studio")
             return self.send_json({"ok": True, "listeners": len(listeners)})
+        if p == "/api/roller":                   # studio → the text that runs at the bottom of every listener's player
+            d = self.read_json(40000)
+            lines = [str(x).strip()[:300] for x in (d.get("lines") or []) if str(x).strip()][:30]
+            cfg["roller"] = {"on": bool(d.get("on")) and bool(lines), "lines": lines,
+                             "speed": d.get("speed") if d.get("speed") in ("slow", "normal", "fast") else "normal",
+                             "color": str(d.get("color") or "#E5484D")[:9], "tag": str(d.get("tag") or "")[:30], "id": int(time.time() * 1000)}
+            save_config()
+            return self.send_json({"ok": True, "roller": cfg["roller"]})
         if p == "/api/message":                  # studio → message on every listener's screen
             d = self.read_json(20000)
             text = str(d.get("text", "")).strip()[:500]
