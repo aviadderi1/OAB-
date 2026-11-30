@@ -689,6 +689,19 @@ html.glass *{text-shadow:none}
 .btn.sm{padding:3px 8px;font-size:12px}
 input,select,textarea{border-radius:3px}
 .mono,kbd{font-family:'JetBrains Mono',monospace}
+/* AUTO MIC button: blinks while armed */
+html.glass #bAutoMic,#bAutoMic{position:relative;order:5;width:42px;height:42px;display:flex}
+#bAutoMic .amTag{position:absolute;right:-6px;bottom:-5px;font:700 8.5px 'Source Sans 3',sans-serif;letter-spacing:.3px;padding:0 3px;border-radius:4px;background:#2A2E36;color:#8A94A3;line-height:12px}
+#bAutoMic.amOn{color:#22C55E;border-color:#22C55E;animation:amBlink 1s steps(1,end) infinite}
+#bAutoMic.amOn .amTag{background:#22C55E;color:#03150A}
+@keyframes amBlink{0%{box-shadow:0 0 14px rgba(34,197,94,.8),inset 0 0 8px rgba(34,197,94,.35)}50%{box-shadow:none;color:#5f7d68;border-color:#2c4a35}}
+.amMeter{display:flex;align-items:center;gap:8px;position:relative}
+.amMeter .amTrack{position:relative;flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,#1E6B3D 0 60%,#7A6A1A 60% 83%,#7A2626 83%);overflow:visible}
+.amMeter .amTrack i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:4px;background:rgba(255,255,255,.7)}
+.amMeter .amTrack i.hot{background:#6FF0A8}
+.amMeter .amTrack b{position:absolute;top:-6px;width:3px;height:20px;margin-left:-1px;border-radius:2px;background:#fff;box-shadow:0 0 6px #fff;pointer-events:none}
+.amMeter input[type=range]{position:absolute;left:0;right:56px;top:-6px;height:20px;opacity:0;cursor:ew-resize;margin:0}
+label[for="monMode"]{align-self:start;padding-top:8px}
 /*ENDGLASS*/
 </style>
 </head>

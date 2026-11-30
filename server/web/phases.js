@@ -2219,3 +2219,131 @@ ACT.mobileApp = () => {
 // The opening slide-in animations keep their last frame "on" (fill: both), which keeps those parts on a GPU layer
 // where Chromium draws softer, greyscale text. Once each animation ends it is removed, so text renders crisp again.
 document.addEventListener('animationend', e => { if (/^gIn/.test(e.animationName)) e.target.style.animation = 'none'; });
+
+// ---------------- Prelisten solo: while 🎧 plays, the headphones hear only the prelisten ----------------
+(() => {
+  const solo = () => store.get('pflSolo', 'solo') === 'solo';
+  const apply = () => { if (!ctx || !monSolo) return; const on = solo() && !pfl.paused && !pfl.ended && !!pfl.src;
+    monSolo.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, on ? 0.03 : 0.12); };
+  ['play', 'playing', 'pause', 'ended', 'emptied'].forEach(ev => pfl.addEventListener(ev, apply));
+  window.pflSoloApply = apply;
+})();
+
+// ---------------- AUTO MIC: the microphone opens by itself while you talk above a level you choose ----------------
+const AM = (() => { try { return Object.assign({ on: false, thr: -32, hold: 1.2, mics: [true, false] }, JSON.parse(store.get('autoMic', '{}'))); } catch(e){ return { on: false, thr: -32, hold: 1.2, mics: [true, false] }; } })();
+AM.on = false;                                     // always starts off – press the button to arm it
+const saveAM = () => store.set('autoMic', JSON.stringify({ thr: AM.thr, hold: AM.hold, mics: AM.mics }));
+const amBuf = new Float32Array(2048);
+function amLevel(inp){
+  if (!inp.chain) return -120;
+  if (inp._amTap !== inp.chain.level) { inp._amAn = ctx.createAnalyser(); inp._amAn.fftSize = 2048; inp.chain.level.connect(inp._amAn); inp._amTap = inp.chain.level; }
+  inp._amAn.getFloatTimeDomainData(amBuf); let s2 = 0; for (let k = 0; k < amBuf.length; k++) s2 += amBuf[k] * amBuf[k];
+  return 10 * Math.log10(s2 / amBuf.length + 1e-12);
+}
+(() => {
+  const rep = $('#bRepList'); if (!rep) return;
+  const b = document.createElement('button'); b.className = 'tp'; b.id = 'bAutoMic';
+  b.title = 'AUTO MIC – the microphone opens by itself while you talk (right-click: settings)'; b.setAttribute('aria-label', 'Auto mic'); b.setAttribute('aria-pressed', 'false');
+  b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path d="M2.5 8.5c-.8 1.6-.8 3.4 0 5M21.5 8.5c.8 1.6.8 3.4 0 5"/></svg><span class="amTag">AUTO</span>';
+  rep.after(b);
+  const sync = () => { b.classList.toggle('amOn', AM.on); b.setAttribute('aria-pressed', String(AM.on)); };
+  b.onclick = async () => {
+    if (!ctx) return toast('Start the studio first');
+    AM.on = !AM.on; sync();
+    if (AM.on) { for (const i of [0, 1]) if (AM.mics[i] && !inputs[i].chain) { try { await openInput(inputs[i]); } catch(e){ toast(inputs[i].name + ': cannot open this input'); } }
+      toast(`AUTO MIC on – the microphone opens when you talk above ${AM.thr} dB`); }
+    else { [0, 1].forEach(i => { if (inputs[i]._amOpen) { inputs[i]._amOpen = false; setInput(inputs[i], false); } }); toast('AUTO MIC off'); }
+  };
+  b.addEventListener('contextmenu', e => { e.preventDefault(); ACT.duckSettings(); });
+  sync();
+  // the gate: open above the threshold, close after "hold" seconds of quiet
+  setInterval(() => {
+    if (!AM.on || !ctx) return;
+    const now = performance.now();
+    [0, 1].forEach(i => {
+      const inp = inputs[i]; if (!AM.mics[i] || !inp.chain) return;
+      const db = amLevel(inp);
+      if (db > AM.thr) { inp._amLast = now; if (!inp.on) { inp._amOpen = true; setInput(inp, true); } }
+      else if (inp.on && inp._amOpen && now - (inp._amLast || 0) > AM.hold * 1000) { inp._amOpen = false; setInput(inp, false); }
+    });
+  }, 25);
+})();
+
+// ---------------- Options → Audio: sound card, sample rate, inputs, outputs, ducker and auto mic – all in one place ----------------
+(() => {
+  const sec = document.querySelector('.optSec[data-sec="outputs"]'); if (!sec) return;
+  const cellOf = id => { let c = $('#' + id); if (!c) return null; while (c.parentElement && !c.parentElement.classList.contains('frm')) c = c.parentElement; return c; };
+  const rowOf = id => { const c = cellOf(id); if (!c) return []; const l = c.previousElementSibling; return l ? [l, c] : [c]; };
+  const grid = rows => { const f = document.createElement('div'); f.className = 'frm'; rows.forEach(r => r.forEach(el => el && f.appendChild(el))); return f; };
+  const head = t => { const d = document.createElement('div'); d.className = 'lbl'; d.textContent = t; return d; };
+  const outNote = $('#outNote'), monNote = cellOf('monMode');
+  // new controls
+  const card = document.createElement('div'); card.innerHTML = `<label for="devCard">Sound card</label><select class="inp" id="devCard"></select>
+    <label for="sRate">Sample rate</label><div style="display:flex;gap:8px;align-items:center"><select class="inp" id="sRate" style="width:200px"><option value="44100">44 100 Hz</option><option value="48000">48 000 Hz</option></select><span class="sub" id="sRateNote" style="font-size:11px"></span></div>`;
+  const solo = document.createElement('div'); solo.innerHTML = `<label for="pflSolo">While prelistening (🎧)</label><select class="inp" id="pflSolo"><option value="solo">Headphones hear only the prelisten (PFL solo)</option><option value="mix">Headphones hear the prelisten over the program</option></select>`;
+  const am = document.createElement('div'); am.innerHTML = `<label for="amThr">Auto mic opens above</label><div class="amMeter"><div class="amTrack"><i id="amLv"></i><b id="amLine"></b></div><input type="range" id="amThr" min="-70" max="-10" step="1" aria-label="Auto mic threshold"><span class="mono" id="amThrV" style="font-size:11px;min-width:48px;text-align:right"></span></div>
+    <span></span><span class="sub" style="font-size:11px;margin-top:-4px">The white bar is your voice now (MIC 1 / MIC 2) – set the line just above the room noise.</span>
+    <label for="amHold">Stays open after you stop</label><div style="display:flex;align-items:center;gap:8px"><input type="range" class="gray" id="amHold" min="0.3" max="4" step="0.1" style="flex:1;min-width:0"><span class="mono" id="amHoldV" style="font-size:11px;min-width:48px;text-align:right"></span></div>
+    <label>Auto mic works on</label><div style="display:flex;gap:14px"><span class="tgl" id="amM1"><b></b>MIC 1</span><span class="tgl" id="amM2"><b></b>MIC 2</span></div>`;
+  // build the new layout from the existing controls (their behaviour stays the same)
+  const box = document.createDocumentFragment();
+  box.appendChild(head('1 · SOUND CARD')); box.appendChild(grid([[...card.children]]));
+  box.appendChild(head('2 · INPUTS')); box.appendChild(grid([rowOf('dev1'), rowOf('mch1'), rowOf('dev2'), rowOf('mch2'), rowOf('lineSrc'), rowOf('devLine'), rowOf('lineR'), rowOf('lineMon')]));
+  box.appendChild(head('3 · OUTPUTS')); box.appendChild(grid([rowOf('devOut'), rowOf('devPfl'), [...solo.children], rowOf('monMode'), outNote ? [document.createElement('span'), outNote] : []]));
+  const duck = head('4 · DUCKER AND AUTO MIC'); duck.id = 'duckSec'; box.appendChild(duck);
+  box.appendChild(grid([rowOf('duckR'), rowOf('duckLine'), [...am.children], [document.createElement('span'), $('#devRefresh')]]));
+  const keep = [...sec.querySelectorAll('.optComp,#optComp')].map(x => x.closest('div[hidden]') || x);
+  [...sec.children].forEach(c => { if (c.tagName !== 'H4') c.remove(); });
+  sec.querySelector('h4').textContent = 'Audio';
+  sec.appendChild(box);
+  const hidden = document.querySelector('.optSec[data-sec="mics"] div[hidden]'); if (hidden) sec.appendChild(hidden);   // EQ/compressor helpers stay in the page
+  ['mics', 'line'].forEach(k => { const s = document.querySelector(`.optSec[data-sec="${k}"]`); if (s) s.remove(); const n = document.querySelector(`.optNav[data-sec="${k}"]`); if (n) n.remove(); });
+  const nav = document.querySelector('.optNav[data-sec="outputs"] span'); if (nav) nav.textContent = 'Audio';
+  const _optShow = optShow; optShow = sec2 => _optShow(sec2 === 'mics' || sec2 === 'line' ? 'outputs' : sec2);
+  // sample rate
+  $('#sRate').value = store.get('sRate', '44100') === '48000' ? '48000' : '44100';
+  const srNote = () => { const now = ctx ? ctx.sampleRate : 0, want = +$('#sRate').value; $('#sRateNote').textContent = now && now !== want ? 'Applies after OAB restarts' : (now ? 'In use now' : ''); };
+  $('#sRate').onchange = () => { store.set('sRate', $('#sRate').value); srNote(); toast('Sample rate ' + $('#sRate').value + ' Hz – restart OAB to use it'); };
+  // prelisten solo
+  $('#pflSolo').value = store.get('pflSolo', 'solo'); $('#pflSolo').onchange = () => { store.set('pflSolo', $('#pflSolo').value); if (window.pflSoloApply) pflSoloApply(); };
+  // auto mic settings
+  const amShow = () => { $('#amThr').value = AM.thr; $('#amThrV').textContent = AM.thr + ' dB'; $('#amLine').style.left = ((AM.thr + 70) / 60 * 100) + '%';
+    $('#amHold').value = AM.hold; $('#amHoldV').textContent = (+AM.hold).toFixed(1) + ' s'; $('#amHold').style.setProperty('--p', ((AM.hold - 0.3) / 3.7 * 100) + '%');
+    $('#amM1').classList.toggle('on', !!AM.mics[0]); $('#amM2').classList.toggle('on', !!AM.mics[1]); };
+  $('#amThr').oninput = () => { AM.thr = +$('#amThr').value; saveAM(); amShow(); };
+  $('#amHold').oninput = () => { AM.hold = +$('#amHold').value; saveAM(); amShow(); };
+  $('#amM1').onclick = () => { AM.mics[0] = !AM.mics[0]; saveAM(); amShow(); };
+  $('#amM2').onclick = () => { AM.mics[1] = !AM.mics[1]; saveAM(); amShow(); };
+  amShow();
+  (function meter(){ requestAnimationFrame(meter); if (!document.querySelector('#mOptions.open, #mOptions:not([hidden])') || sec.hidden || !ctx) return;
+    let db = -120; [0, 1].forEach(i => { if (inputs[i].chain) db = Math.max(db, amLevel(inputs[i])); });
+    $('#amLv').style.width = Math.max(0, Math.min(100, (db + 70) / 60 * 100)) + '%'; $('#amLv').classList.toggle('hot', db > AM.thr); })();
+  // sound card = the inputs and outputs that belong to the same device (Windows lists them separately)
+  let DEVS = [];
+  const cardName = d => { const m = /\(([^()]+)\)\s*$/.exec(d.label || ''); return (m ? m[1] : d.label || '').replace(/^\d+-\s*/, '').trim(); };
+  async function cards(){
+    try { DEVS = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications' && (d.kind === 'audioinput' || d.kind === 'audiooutput')); } catch(e){ DEVS = []; }
+    const groups = new Map(); DEVS.forEach(d => { const k = d.groupId || d.deviceId; if (!groups.has(k)) groups.set(k, { id: k, name: cardName(d), n: 0 }); const g = groups.get(k); g.n++; if (!g.name) g.name = cardName(d); });
+    const cur = store.get('audioCard', '');
+    $('#devCard').innerHTML = '<option value="">All sound cards (Windows default first)</option>' + [...groups.values()].map(g => `<option value="${esc(g.id)}">${esc(g.name || 'Sound card')}</option>`).join('');
+    $('#devCard').value = cur; if ($('#devCard').value !== cur) $('#devCard').value = '';
+    filter();
+  }
+  const SELS = ['#dev1', '#dev2', '#devLine', '#devOut', '#devPfl'];
+  function filter(){
+    const g = $('#devCard').value; const inCard = new Set(DEVS.filter(d => !g || (d.groupId || d.deviceId) === g).map(d => d.deviceId));
+    SELS.forEach(s => { const sel = $(s); if (!sel) return; [...sel.options].forEach(o => { o.hidden = !!g && !!o.value && !inCard.has(o.value); }); });
+  }
+  $('#devCard').onchange = () => { const g = $('#devCard').value; store.set('audioCard', g); filter();
+    if (!g) return toast('All sound cards are listed');
+    // pick this card's first input / output for anything that is not on it yet
+    const ins = DEVS.filter(d => d.kind === 'audioinput' && (d.groupId || d.deviceId) === g), outs = DEVS.filter(d => d.kind === 'audiooutput' && (d.groupId || d.deviceId) === g);
+    [['#dev1', ins[0]], ['#dev2', ins[1] || ins[0]], ['#devOut', outs[0]], ['#devPfl', outs[1] || outs[0]]].forEach(([s, d]) => { const sel = $(s); if (!sel || !d) return; const opt = [...sel.options].find(o => o.value === sel.value);
+      if (!sel.value || (opt && opt.hidden)) { sel.value = d.deviceId; sel.dispatchEvent(new Event('change')); } });
+    toast('Sound card: ' + $('#devCard').selectedOptions[0].textContent); };
+  SELS.forEach(s => { const sel = $(s); if (sel) new MutationObserver(filter).observe(sel, { childList: true }); });
+  navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', cards);
+  const _oo = openOptions; openOptions = async function(s2){ const r = await _oo.apply(this, arguments); cards(); srNote(); amShow(); return r; };
+  ACT.duckSettings = async () => { await openOptions('outputs'); setTimeout(() => { const el = $('#duckSec'); if (el) el.scrollIntoView({ block: 'start' }); }, 120); };
+  ACT.optMics = optGo('outputs'); ACT.optLine = optGo('outputs'); ACT.micSettings = ACT.duckSettings;
+})();

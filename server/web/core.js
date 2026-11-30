@@ -80,11 +80,12 @@ $('#ftSave').onclick = () => { readFt(); XF.trigger = +$('#xfTrig').value || -14
   store.set('fileTypes', JSON.stringify(FT)); store.set('xfMain', JSON.stringify(XF)); anCache.clear(); renderAll(); closeModal('mXf'); toast('Crossfades saved'); };
 
 // ---------------- audio engine ----------------
-let monMusic, monProg;
+let monMusic, monProg, monSolo;
 function setMonMode(m){ store.set('monMode2', m); if (!ctx || !monMusic) return; const t = ctx.currentTime; monMusic.gain.setTargetAtTime(m === 'prog' ? 0 : 1, t, 0.02); monProg.gain.setTargetAtTime(m === 'prog' ? 1 : 0, t, 0.02); }
 let ctx, masterIn, masterGain, limiter, masterOut, musicBus, plVolG, hpDuck, cartBus, monitor, micOn = false, fxMeter = null;
 function initAudio(){
-  ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100, latencyHint: 'interactive' });
+  const SR = +store.get('sRate', '44100') || 44100;            // Options → Audio → Sample rate (applies on start)
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR === 48000 ? 48000 : 44100, latencyHint: 'interactive' });
   masterIn = ctx.createGain(); masterGain = ctx.createGain(); masterGain.gain.value = (+store.get('fxGain', '100')) / 100;
   limiter = ctx.createDynamicsCompressor(); limiter.threshold.value = -1; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.12;
   masterOut = ctx.createGain(); masterOut.channelCount = 2; masterOut.channelCountMode = 'explicit';
@@ -92,8 +93,8 @@ function initAudio(){
   musicBus = ctx.createGain(); musicBus.connect(masterIn);
   plVolG = ctx.createGain(); plVolG.gain.value = (+$('#plVol').value) / 100; hpDuck = ctx.createGain(); plVolG.connect(hpDuck); hpDuck.connect(musicBus);
   cartBus = ctx.createGain(); cartBus.connect(masterIn);
-  monitor = ctx.createGain(); monMusic = ctx.createGain(); monProg = ctx.createGain(); monitor.connect(monMusic); monMusic.connect(ctx.destination);
-  masterOut.connect(monProg); monProg.connect(ctx.destination); setMonMode(store.get('monMode2', 'music'));
+  monitor = ctx.createGain(); monMusic = ctx.createGain(); monProg = ctx.createGain(); monSolo = ctx.createGain(); monSolo.connect(ctx.destination); monitor.connect(monMusic); monMusic.connect(monSolo);
+  masterOut.connect(monProg); monProg.connect(monSolo); setMonMode(store.get('monMode2', 'music'));
   musicBus.connect(monitor); cartBus.connect(monitor);
   decks.forEach(d => { d.src = ctx.createMediaElementSource(d.audio); d.fade = ctx.createGain(); d.amp = ctx.createGain(); d.src.connect(d.fade); d.fade.connect(d.amp); d.amp.connect(plVolG); });
   const an = ctx.createAnalyser(); an.fftSize = 1024; masterOut.connect(an); fxMeter = { an, buf: new Float32Array(1024), lv: 0 };
