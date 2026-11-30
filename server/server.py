@@ -1826,7 +1826,8 @@ class Handler(BaseHTTPRequestHandler):
             lines = [str(x).strip()[:300] for x in (d.get("lines") or []) if str(x).strip()][:30]
             cfg["roller"] = {"on": bool(d.get("on")) and bool(lines), "lines": lines,
                              "speed": d.get("speed") if d.get("speed") in ("slow", "normal", "fast") else "normal",
-                             "color": str(d.get("color") or "#E5484D")[:9], "tag": str(d.get("tag") or "")[:30], "id": int(time.time() * 1000)}
+                             "color": str(d.get("color") or "#E5484D")[:9], "tag": str(d.get("tag") or "")[:30],
+                             "pos": d.get("pos") if d.get("pos") in ("top", "middle", "bottom") else "bottom", "id": int(time.time() * 1000)}
             save_config()
             return self.send_json({"ok": True, "roller": cfg["roller"]})
         if p == "/api/message":                  # studio → message on every listener's screen

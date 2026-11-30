@@ -61,7 +61,9 @@ input[type=range]{flex:1;accent-color:var(--acc);direction:ltr}
 .roll .rTag:empty{display:none}
 .roll .rWin{position:relative;flex:1;overflow:hidden}
 .roll .rRun{position:absolute;top:0;bottom:0;right:0;display:flex;align-items:center;white-space:nowrap;color:#fff;font:600 17px Heebo,sans-serif;will-change:transform}
-body.hasRoll{padding-bottom:48px}
+body.hasRoll.rB{padding-bottom:48px}body.hasRoll.rT{padding-top:48px}
+.roll.top{bottom:auto;top:0;padding-bottom:0;padding-top:env(safe-area-inset-top);height:calc(42px + env(safe-area-inset-top));box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.roll.middle{bottom:auto;top:50%;transform:translateY(-50%);padding-bottom:0}
 .msgOv{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(6,8,12,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}.msgOv.on{display:flex;animation:msgIn .25s ease-out}
 .msgCard{width:min(380px,100%);background:var(--panel);border:1px solid var(--line2);border-radius:22px;padding:24px 22px 18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6)}
 .msgIco{width:58px;height:58px;margin:0 auto 10px;border-radius:50%;background:rgba(45,140,235,.14);color:#8CC2FF;display:flex;align-items:center;justify-content:center}
@@ -254,9 +256,10 @@ async function poll(){
 let rollId = 0, rollAnim = null;
 function setRoller(r){
   const el = $('#roll');
-  if (!r || !r.on || !r.lines || !r.lines.length) { el.hidden = true; document.body.classList.remove('hasRoll'); rollId = 0; if (rollAnim) rollAnim.cancel(); return; }
+  if (!r || !r.on || !r.lines || !r.lines.length) { el.hidden = true; document.body.classList.remove('hasRoll', 'rT', 'rB'); rollId = 0; if (rollAnim) rollAnim.cancel(); return; }
   if (r.id === rollId) return; rollId = r.id;
   el.hidden = false; document.body.classList.add('hasRoll'); el.style.setProperty('--rc', r.color || '#E5484D');
+  const pos = r.pos || 'bottom'; el.classList.toggle('top', pos === 'top'); el.classList.toggle('middle', pos === 'middle'); document.body.classList.toggle('rT', pos === 'top'); document.body.classList.toggle('rB', pos === 'bottom');
   $('#rTag').textContent = r.tag || '';
   const run = $('#rRun'); run.textContent = r.lines.join('   ✦   ') + '   ✦   ';
   const rtl = /[\u0590-\u05FF\u0600-\u06FF]/.test(run.textContent);
