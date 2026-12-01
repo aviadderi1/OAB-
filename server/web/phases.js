@@ -2111,14 +2111,14 @@ ACT.mobileApp = () => {
   const uidA = () => 'a' + Math.random().toString(36).slice(2, 10);
   // same size as the playlist window, mirrored on the left. The playlist may be closed or still sliding in,
   // so its layout size is used (not its animated box), with the last good size or a safe default as fallback.
-  let good = store.get('adjBox', null);
+  let good = (() => { try { const v = JSON.parse(store.get('adjBox', 'null')); return v && v.w ? v : null; } catch(e){ return null; } })();
   const place = () => {
     if (document.body.classList.contains('leftStack')) return window.layoutLeft && layoutLeft();
     const pl = document.querySelector('.main>.plCard'), m = $('.main').getBoundingClientRect();
     let box = null;
     if (pl && !document.body.classList.contains('plOff') && pl.offsetWidth > 320 && pl.offsetHeight > 300) {
       const r = pl.getBoundingClientRect(), dx = r.width - pl.offsetWidth, dy = r.height - pl.offsetHeight;
-      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) { box = { top: r.top - m.top, h: pl.offsetHeight, w: pl.offsetWidth, gap: innerWidth - r.right }; good = box; store.set('adjBox', box); }
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) { box = { top: r.top - m.top, h: pl.offsetHeight, w: pl.offsetWidth, gap: innerWidth - r.right }; good = box; store.set('adjBox', JSON.stringify(box)); }
     }
     if (!box) box = good || { top: 8, h: m.height - 16, w: Math.max(420, Math.min(620, innerWidth * 0.36)), gap: 14 };
     const w = Math.max(400, Math.min(box.w, innerWidth * 0.45)), h = Math.max(320, Math.min(box.h, innerHeight - m.top - box.top - 120));
@@ -2438,4 +2438,76 @@ setTimeout(layoutLeft, 400);
   const open = on => { w.hidden = !on; btn.classList.toggle('open', on); if (on) { render(); fetch('/api/status', { cache: 'no-store' }).then(r => r.json()).then(s => { liveOn = !!s.roller; render(); }).catch(() => {}); setTimeout(() => $('#rwText').focus(), 50); } else if (anim) anim.cancel(); };
   btn.onclick = () => open(w.hidden);
   $('#rwX').onclick = () => open(false);
+})();
+
+// ---------------- Broadcast quality meter (top bar) ----------------
+(() => {
+  const anchor = $('#rollTop'); if (!anchor) return;
+  const el = document.createElement('button'); el.id = 'netQ'; el.title = 'Broadcast quality – click for details'; el.setAttribute('aria-label', 'Broadcast quality');
+  el.innerHTML = '<span class="nqBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="nqWord">—</span><span class="nqMb">↑ 0 kb/s</span><svg class="nqSp" width="64" height="18" aria-hidden="true"><polyline fill="none" stroke="#3FD0FF" stroke-width="1.5"/></svg><span class="nqLis"></span>';
+  anchor.after(el);
+  const pan = document.createElement('div'); pan.id = 'netP'; pan.hidden = true; pan.setAttribute('role', 'dialog'); pan.setAttribute('aria-label', 'Broadcast quality');
+  pan.innerHTML = `<div class="npH"><b>Broadcast quality</b><span id="npBadge" class="npBadge"></span><button class="npX" id="npX" aria-label="Close">✕</button></div>
+    <svg id="npSp" width="388" height="60" aria-hidden="true"><polyline fill="none" stroke="#3FD0FF" stroke-width="1.6"/></svg>
+    <div class="npSub"><span>last 2 minutes</span><span>traffic to listeners</span></div>
+    <div class="npG"><div><span>To listeners (upload)</span><b id="npOut">—</b></div><div><span>Stream bitrate</span><b id="npKb">—</b></div>
+      <div><span>Listeners</span><b id="npLis">—</b></div><div><span>Studio → server</span><b id="npRtt">—</b></div>
+      <div><span>Listener buffers</span><b id="npBuf">—</b></div><div><span>Dropped (10 min)</span><b id="npDrop">—</b></div></div>
+    <div class="npCap"><div class="npRow"><span>Your internet upload</span><b id="npUp">not measured</b></div><div class="npBar"><i id="npUse"></i></div><div class="npRoom" id="npRoom">Press “Test upload speed” to measure it</div></div>
+    <div class="npFt"><span id="npWhen"></span><button class="btn sm" id="npTest">Test upload speed</button></div>`;
+  document.body.appendChild(pan);
+  const fmtB = b => b >= 1e6 ? (b / 1e6).toFixed(2) + ' Mb/s' : Math.round(b / 1e3) + ' kb/s';
+  let up = (() => { try { return JSON.parse(store.get('netUp', 'null')); } catch(e){ return null; } })();
+  const line = (svg, pts, w, h) => { const m = Math.max(1, ...pts); svg.querySelector('polyline').setAttribute('points', pts.map((v, i) => `${(i / Math.max(1, pts.length - 1) * w).toFixed(1)},${(h - 2 - v / m * (h - 4)).toFixed(1)}`).join(' ')); };
+  let N = null;
+  function score(){
+    if (!N) return { s: 0, w: '—', c: '' };
+    if (!N.onAir) return { s: 0, w: 'OFF AIR', c: 'off' };
+    let s = 5;
+    if (N.backlogMax > 150) s -= 3; else if (N.backlogMax > 60) s -= 2; else if (N.backlogMax > 20) s -= 1;
+    if (N.drops10 > 2) s -= 2; else if (N.drops10 > 0) s -= 1;
+    const rtt = window.pushMs || 0, bl = window.pushBacklog || 0; if (rtt > 1500 || bl > 30) s -= 2; else if (rtt > 600 || bl > 8) s -= 1;
+    if (up && up.bps) { const use = N.outBps / up.bps; if (use > .9) s -= 2; else if (use > .7) s -= 1; }
+    s = Math.max(1, Math.min(5, s));
+    return { s, w: s >= 4 ? 'GOOD' : s === 3 ? 'OK' : s === 2 ? 'WEAK' : 'BAD', c: s >= 4 ? 'g' : s === 3 ? 'y' : 'r' };
+  }
+  function show(){
+    const q = score();
+    el.className = 'nq' + (q.c ? ' ' + q.c : ''); $$('#netQ .nqBars i').forEach((b, i) => b.classList.toggle('on', i < q.s));
+    el.querySelector('.nqWord').textContent = q.w;
+    if (!N) return;
+    el.querySelector('.nqMb').textContent = '↑ ' + fmtB(N.outBps);
+    line(el.querySelector('.nqSp'), N.hist.slice(-60), 64, 18);
+    const raw = N.inBps / 1000, kb = raw < 20 ? 0 : [48, 64, 96, 128, 160, 192, 256, 320].reduce((a, b) => Math.abs(b - raw) < Math.abs(a - raw) ? b : a);
+    el.querySelector('.nqLis').textContent = N.onAir ? N.listeners + ' × ' + (kb || '—') + 'k' : N.listeners + ' listening';
+    if (pan.hidden) return;
+    $('#npBadge').textContent = q.w + (q.s ? ' · ' + q.s + '/5' : ''); $('#npBadge').className = 'npBadge ' + q.c;
+    line($('#npSp'), N.hist, 388, 60);
+    $('#npOut').textContent = fmtB(N.outBps); $('#npKb').textContent = N.onAir ? (kb || '—') + ' kb/s' : '—'; $('#npLis').textContent = N.listeners;
+    $('#npRtt').textContent = window.pushMs ? window.pushMs + ' ms' + (window.pushBacklog > 8 ? ' · waiting' : '') : (N.source && N.source !== 'Studio' ? N.source : '—');
+    $('#npBuf').textContent = !N.listeners ? '—' : N.backlogMax > 60 ? 'Falling behind' : N.backlogMax > 20 ? 'Busy' : 'OK';
+    $('#npDrop').textContent = N.drops10;
+    if (up && up.bps) { const use = N.outBps / up.bps, per = (kb || 128) * 1000;
+      $('#npUp').textContent = fmtB(up.bps) + ' · ' + Math.round(use * 100) + '% used';
+      $('#npUse').style.width = Math.min(100, use * 100) + '%'; $('#npUse').className = use > .9 ? 'r' : use > .7 ? 'y' : '';
+      const room = Math.max(0, Math.floor((up.bps * .8 - N.outBps) / per)); $('#npRoom').textContent = `Room for about ${room} more listener${room === 1 ? '' : 's'} at ${kb || 128}k`;
+      const ago = Math.round((Date.now() - up.t) / 60000); $('#npWhen').textContent = 'Upload measured ' + (ago < 1 ? 'just now' : ago < 120 ? ago + ' min ago' : Math.round(ago / 60) + ' h ago'); }
+  }
+  async function poll(){ try { N = await (await fetch('/api/net', { cache: 'no-store' })).json(); } catch(e){ N = null; } show(); }
+  setInterval(poll, 2000); poll();
+  el.onclick = () => { pan.hidden = !pan.hidden; el.classList.toggle('open', !pan.hidden); show(); };
+  $('#npX').onclick = () => { pan.hidden = true; el.classList.remove('open'); };
+  document.addEventListener('pointerdown', e => { if (!pan.hidden && !pan.contains(e.target) && !el.contains(e.target)) { pan.hidden = true; el.classList.remove('open'); } });
+  // upload speed: send test data to Cloudflare's speed test for a few seconds
+  $('#npTest').onclick = async () => {
+    const b = $('#npTest'); if (b.disabled) return; b.disabled = true; b.textContent = 'Testing…';
+    const chunk = new Uint8Array(1 << 20); crypto.getRandomValues(chunk.subarray(0, 65536));
+    let sent = 0; const t0 = performance.now();
+    try { while (performance.now() - t0 < 6000 && sent < 24 << 20) { const ac = new AbortController(), to = setTimeout(() => ac.abort(), 8000);
+        await fetch('https://speed.cloudflare.com/__up', { method: 'POST', body: chunk, signal: ac.signal, mode: 'no-cors' }); clearTimeout(to); sent += chunk.length; }
+      const bps = sent * 8 / ((performance.now() - t0) / 1000);
+      up = { bps: Math.round(bps), t: Date.now() }; store.set('netUp', JSON.stringify(up)); toast('Your internet upload: ' + fmtB(bps));
+    } catch(e){ toast('Speed test failed – check the internet connection'); }
+    b.disabled = false; b.textContent = 'Test upload speed'; show();
+  };
 })();

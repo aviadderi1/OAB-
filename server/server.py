@@ -236,7 +236,38 @@ def phone_pacer():
 threading.Thread(target=phone_pacer, daemon=True).start()
 
 
+# ---- broadcast quality meter: traffic to listeners, their buffers, dropped listeners ----
+net = {"out": 0, "in": 0, "hist": collections.deque(maxlen=120), "inHist": collections.deque(maxlen=10), "drops": collections.deque(maxlen=200)}
+
+
+def net_loop():
+    last_o = last_i = 0
+    while True:
+        time.sleep(1)
+        o, i = net["out"], net["in"]
+        net["hist"].append((o - last_o) * 8)
+        net["inHist"].append((i - last_i) * 8)
+        last_o, last_i = o, i
+
+
+threading.Thread(target=net_loop, daemon=True).start()
+
+
+def net_state():
+    with lock:
+        qs = [q.qsize() for q in listeners.values()]
+        n = len(listeners)
+    now = time.time()
+    hist = list(net["hist"])
+    inb = list(net["inHist"])[-5:]
+    return {"outBps": int(sum(hist[-3:]) / max(1, len(hist[-3:]))) if hist else 0, "hist": hist,
+            "inBps": int(sum(inb) / max(1, len(inb))) if inb else 0, "listeners": n,
+            "backlogMax": max(qs) if qs else 0, "backlogAvg": round(sum(qs) / len(qs), 1) if qs else 0,
+            "drops10": sum(1 for t in net["drops"] if now - t < 600), "onAir": on_air(), "source": st["source"] if on_air() else ""}
+
+
 def broadcast(data, source):
+    net["in"] += len(data)
     with lock:
         burst.append(data)
         total = sum(len(b) for b in burst)
@@ -255,6 +286,7 @@ def broadcast(data, source):
         for lid in dead:
             listeners.pop(lid, None)
             listener_info.pop(lid, None)
+            net["drops"].append(time.time())
         fh = st["rec_fh"]
         if fh:
             try:
@@ -1534,6 +1566,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(first)
             self.wfile.flush()
+            net["out"] += len(first)
             while True:
                 try:
                     chunk = q.get(timeout=10)
@@ -1543,6 +1576,7 @@ class Handler(BaseHTTPRequestHandler):
                             break
                     continue
                 self.wfile.write(chunk)
+                net["out"] += len(chunk)
                 self.wfile.flush()
         except Exception:
             pass
@@ -1754,6 +1788,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(weather((self.qs().get("city") or [cfg.get("city") or "Tel Aviv"])[0]))
             except Exception as e:
                 return self.send_json({"error": str(e)[:150]}, 502)
+        if p == "/api/net":
+            return self.send_json(net_state())
         if p == "/api/autodj":
             return self.send_json(adj_state())
         if p == "/api/yt/search":
