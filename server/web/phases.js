@@ -605,6 +605,10 @@ let LINKS = { lan: '', pub: null };
 const bestLink = () => LINKS.pub && LINKS.pub.fixed ? LINKS.pub.fixed : LINKS.pub && LINKS.pub.state === 'on' && LINKS.pub.url ? LINKS.pub.url + '/' : (LINKS.lan || location.origin + '/');
 function showLinks(s){
   LINKS.lan = s.lan || ''; LINKS.pub = s.public || null;
+  { const st = (s.public || {}).state || 'off', b = $('#linkBtn');
+    const txt = { on: 'Internet: on air', starting: 'Internet: connecting…', downloading: 'Internet: preparing…', error: 'Internet: reconnecting…', off: 'Internet: off' };
+    b.classList.toggle('ok', st === 'on'); b.classList.toggle('wait', st === 'starting' || st === 'downloading'); b.classList.toggle('bad', st === 'error' || st === 'off');
+    $('#netTxt').textContent = txt[st] || st; b.title = st === 'error' && s.public.error ? 'Internet link: ' + s.public.error : 'Internet link for listeners – click for the links'; }
   $('#lisLink').textContent = bestLink();
   if ($('#mInfo').classList.contains('on') && $('#miH').textContent === 'Links for listeners') renderLinks();
 }

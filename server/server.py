@@ -803,11 +803,11 @@ def cloudflared_path():
 
 
 def start_public():
-    if pub["state"] in ("starting", "on"):
+    if pub["state"] in ("starting", "on", "downloading"):
         return
 
     def work():
-        pub.update(state="starting", error="", url="")
+        pub.update(state="starting", error="", url="", ready="")
         exe = cloudflared_path()
         try:
             if not os.path.isfile(exe):
@@ -820,27 +820,50 @@ def start_public():
                 if not IS_WIN:
                     os.chmod(exe, 0o755)
             pub["state"] = "starting"
+            # http2 (TCP 443) gets through home routers and firewalls that block QUIC (UDP 7844);
+            # if a protocol cannot connect, the next try uses the other one
+            proto = pub.get("proto") or "http2"
             flags = 0x08000000 if IS_WIN else 0  # CREATE_NO_WINDOW
-            p = subprocess.Popen([exe, "tunnel", "--no-autoupdate", "--url", "http://localhost:%d" % PORT],
+            p = subprocess.Popen([exe, "tunnel", "--no-autoupdate", "--protocol", proto,
+                                  "--metrics", "127.0.0.1:0", "--url", "http://127.0.0.1:%d" % PORT],
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                  encoding="utf-8", errors="ignore", creationflags=flags)
             pub["proc"] = p
+            started = time.time()
+
+            def watchdog():
+                # an address that never gets a live connection to Cloudflare is useless: try again
+                time.sleep(50)
+                if pub.get("proc") is p and pub.get("state") != "on":
+                    pub["proto"] = "quic" if proto == "http2" else "http2"
+                    pub["error"] = "Could not connect to Cloudflare (" + proto + ") - trying again"
+                    print("  Internet link: no connection to Cloudflare over " + proto + ", trying " + pub["proto"])
+                    try:
+                        p.terminate()
+                    except Exception:
+                        pass
+            threading.Thread(target=watchdog, daemon=True).start()
             tail = collections.deque(maxlen=4)
             for line in p.stdout:
                 tail.append(line.strip())
+                mm = re.search(r"metrics server on (127\.0\.0\.1:\d+)", line)
+                if mm:
+                    pub["metrics"] = mm.group(1)
                 m = re.search(r"https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com", line)
                 if m and not pub["url"]:
                     pub["url"] = m.group(0)
+                if pub["url"] and pub["state"] != "on" and "Registered tunnel connection" in line:
                     pub["state"] = "on"
+                    pub["proto"] = proto
                     pub["since"] = time.time()
                     pub["fails"] = 0
-                    print("  Public link: " + pub["url"])
+                    pub["error"] = ""
+                    print("  Public link: " + pub["url"] + "  (" + proto + ", %.0f s)" % (time.time() - started))
                     pub["posted"] = 0
                     threading.Thread(target=post_address, daemon=True).start()
-            if pub["proc"] is p and not pub["url"]:
-                pub.update(state="error", error=" | ".join(tail)[-200:] or "Could not create the link", url="", proc=None)
-            elif pub["proc"] is p:
-                pub.update(state="off", url="", proc=None)
+            if pub["proc"] is p:
+                err = pub.get("error") or (" | ".join(tail)[-200:] if not pub["url"] else "") or "The internet link stopped"
+                pub.update(state="error", error=err, url="", proc=None)
         except Exception as e:
             pub.update(state="error", error=str(e)[:200], url="")
     threading.Thread(target=work, daemon=True).start()
@@ -933,18 +956,20 @@ def post_address():
         print("  Fixed link: could not update (" + str(e)[:80] + ")")
 
 
-def public_alive(url):
-    """Reach our own server through the internet address, the same way a listener's phone does."""
+def tunnel_ready():
+    """cloudflared's own health page: 200 while it holds a live connection to Cloudflare."""
+    m = pub.get("metrics")
+    if not m:
+        return None
     try:
-        req = urllib.request.Request(url + "/api/status?selfcheck=1", headers={"User-Agent": "OAB-selfcheck"})
-        with urllib.request.urlopen(req, timeout=12) as r:
-            return r.status == 200 and b"{" in r.read(200)
+        with urllib.request.urlopen("http://" + m + "/ready", timeout=5) as r:
+            return r.status == 200
     except Exception:
         return False
 
 
 def restart_public(why):
-    print("  Internet link not reachable (" + why + ") - making a new one")
+    print("  Internet link: " + why + " - making a new one")
     stop_public()
     pub["fails"] = 0
     time.sleep(2)
@@ -952,31 +977,25 @@ def restart_public(why):
 
 
 def relay_loop():
-    """Keep the fixed link pointing at the current address (the relay keeps posts for 12 hours),
-    and check every 30 s that the internet address really answers. A quick-tunnel address can die
-    while cloudflared keeps running (sleep, network change, Cloudflare drop): then make a new one."""
-    last_wall = time.time()
+    """Keep the fixed link pointing at the current address (the relay keeps posts for 12 hours), and
+    watch the internet link: if cloudflared loses Cloudflare for 2 minutes, make a new link."""
     while True:
         try:
             now = time.time()
-            # the computer slept (the loop missed > 2 minutes): the old address is almost surely dead
-            if now - last_wall > 120 and pub.get("state") == "on":
-                restart_public("computer woke up")
-            last_wall = now
-            if pub.get("state") == "on" and pub.get("url") and now - pub.get("since", now) > 45:
-                if public_alive(pub["url"]):
-                    pub["fails"] = 0
-                    pub["checked"] = now
-                else:
+            if pub.get("state") == "on" and now - pub.get("since", now) > 30:
+                ok = tunnel_ready()
+                if ok is False:
                     pub["fails"] = pub.get("fails", 0) + 1
-                    if pub["fails"] >= 3:
-                        restart_public("3 failed checks")
+                    if pub["fails"] >= 4:
+                        restart_public("no connection to Cloudflare for 2 minutes")
+                else:
+                    pub["fails"] = 0
             if pub.get("state") == "on" and pub.get("url") and time.time() - pub.get("posted", 0) > 3 * 3600:
                 post_address()
-            # the internet link dropped (sleep, network change): open it again by itself
+            # the internet link dropped or failed: open it again by itself
             if cfg.get("autoPublic", True) and pub.get("state") in ("off", "error"):
                 pub["down"] = pub.get("down") or time.time()
-                if time.time() - pub["down"] > 60:
+                if time.time() - pub["down"] > 20:
                     pub["down"] = 0
                     start_public()
             else:
@@ -993,7 +1012,7 @@ def stop_public():
             p.terminate()
         except Exception:
             pass
-    pub.update(proc=None, state="off", url="")
+    pub.update(proc=None, state="off", url="", metrics="")
 
 
 atexit.register(stop_public)

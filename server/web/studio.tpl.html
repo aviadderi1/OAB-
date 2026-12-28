@@ -388,7 +388,7 @@ html.glass body:has(#onair.live) #glassSign{opacity:1;animation:glassSign 2.4s e
 @keyframes glassSign{0%,100%{opacity:.8}50%{opacity:1}}
 /* top bar: logo, menus, listeners, clock, message, antenna, GO LIVE */
 html.glass .tool{grid-area:tool;position:relative;z-index:20;margin:10px 14px 0;height:50px;padding:0 12px;gap:10px;border-radius:14px;background:rgba(10,13,19,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.08)}
-html.glass .tool>.tb,html.glass .tool>.sep,html.glass #srcName,html.glass #qualLbl,html.glass #srcName+br,html.glass .tool span.sub,html.glass #rec,html.glass #linkBtn,html.glass .tool [data-a="options"],html.glass #srvState{display:none!important}
+html.glass .tool>.tb,html.glass .tool>.sep,html.glass #srcName,html.glass #qualLbl,html.glass #srcName+br,html.glass .tool span.sub,html.glass #rec,html.glass .tool [data-a="options"],html.glass #srvState{display:none!important}
 html.glass .tool>div[style*="margin-left:auto"]{display:contents!important}
 html.glass .tool>div:first-child span{display:none}
 html.glass .tool>div:first-child img{width:32px!important;height:32px!important;margin:0!important}
@@ -772,6 +772,12 @@ html.glass body.leftStack #adjCard{padding:12px 12px 12px 10px}
 #netP .npBar{height:10px;border-radius:5px;background:#1c232e;overflow:hidden;margin-top:6px}#netP .npBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22C55E,#86EFAC)}#netP .npBar i.y{background:#FACC15}#netP .npBar i.r{background:#EF4444}
 #netP .npRoom{color:#8a94a3;font-size:11.5px;margin-top:6px}
 #netP .npFt{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:#8a94a3;font-size:11.5px}
+html.glass #linkBtn.netLink{order:3;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:15px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);font:600 12px 'Source Sans 3',system-ui,sans-serif;color:#DDE6F0}
+#netDot{width:8px;height:8px;border-radius:50%;background:#8A94A3;flex:none}
+#linkBtn.ok #netDot{background:#2EE88A;box-shadow:0 0 8px #2EE88A}
+#linkBtn.wait #netDot{background:#FACC15;animation:amBlink 1s infinite}
+#linkBtn.bad #netDot{background:#F04444;box-shadow:0 0 8px #F04444}
+#linkBtn.bad{border-color:rgba(240,68,68,.6)!important}
 /*ENDGLASS*/
 </style>
 </head>
@@ -821,7 +827,7 @@ html.glass body.leftStack #adjCard{padding:12px 12px 12px 10px}
 <span class="sub" style="font-size:11.5px;line-height:1.3;text-align:right">Stream <span id="srcName">idle</span><br><span class="mono" id="qualLbl">MP3 256k · 48 kHz</span></span>
 <span class="lisTop" id="lisTop" title="Click to see who is listening" role="button" tabindex="0" style="cursor:pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2" y="14" width="5" height="7" rx="1.5"/><rect x="17" y="14" width="5" height="7" rx="1.5"/></svg><b class="mono" id="lisTopN">0</b><span>listening</span></span>
 <button class="btn" id="rec"><i></i>REC <span class="mono" id="recTime">0:00:00</span></button>
-<button class="btn" id="linkBtn" title="Links for listeners" style="height:30px">🔗 Listen link</button>
+<button class="btn netLink" id="linkBtn" title="Internet link for listeners – click for the links" style="height:30px"><i id="netDot"></i><span id="netTxt">Internet…</span></button>
 <button class="btn msgBtn" id="msgOpen" title="Send a message to listeners" aria-label="Send a message to listeners"><svg width="20" height="18" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2" width="17" height="12.5" rx="2"/><path d="m2.5 3.5 7.5 5.5 7.5-5.5"/><path d="M14 18.5h9.5"/><path d="m20 15 3.5 3.5-3.5 3.5"/></svg></button>
 <button class="toolHide" id="toolHide" title="Hide the top bar" aria-label="Hide the top bar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button><button class="btn pri" id="golive" title="Ctrl+E">GO LIVE</button>
 <button class="btn" data-a="options" title="Options">⚙</button></div>
