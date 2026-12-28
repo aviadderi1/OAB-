@@ -832,6 +832,8 @@ def start_public():
                 if m and not pub["url"]:
                     pub["url"] = m.group(0)
                     pub["state"] = "on"
+                    pub["since"] = time.time()
+                    pub["fails"] = 0
                     print("  Public link: " + pub["url"])
                     pub["posted"] = 0
                     threading.Thread(target=post_address, daemon=True).start()
@@ -931,10 +933,44 @@ def post_address():
         print("  Fixed link: could not update (" + str(e)[:80] + ")")
 
 
+def public_alive(url):
+    """Reach our own server through the internet address, the same way a listener's phone does."""
+    try:
+        req = urllib.request.Request(url + "/api/status?selfcheck=1", headers={"User-Agent": "OAB-selfcheck"})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            return r.status == 200 and b"{" in r.read(200)
+    except Exception:
+        return False
+
+
+def restart_public(why):
+    print("  Internet link not reachable (" + why + ") - making a new one")
+    stop_public()
+    pub["fails"] = 0
+    time.sleep(2)
+    start_public()
+
+
 def relay_loop():
-    """Keep the fixed link pointing at the current address (the relay keeps posts for 12 hours)."""
+    """Keep the fixed link pointing at the current address (the relay keeps posts for 12 hours),
+    and check every 30 s that the internet address really answers. A quick-tunnel address can die
+    while cloudflared keeps running (sleep, network change, Cloudflare drop): then make a new one."""
+    last_wall = time.time()
     while True:
         try:
+            now = time.time()
+            # the computer slept (the loop missed > 2 minutes): the old address is almost surely dead
+            if now - last_wall > 120 and pub.get("state") == "on":
+                restart_public("computer woke up")
+            last_wall = now
+            if pub.get("state") == "on" and pub.get("url") and now - pub.get("since", now) > 45:
+                if public_alive(pub["url"]):
+                    pub["fails"] = 0
+                    pub["checked"] = now
+                else:
+                    pub["fails"] = pub.get("fails", 0) + 1
+                    if pub["fails"] >= 3:
+                        restart_public("3 failed checks")
             if pub.get("state") == "on" and pub.get("url") and time.time() - pub.get("posted", 0) > 3 * 3600:
                 post_address()
             # the internet link dropped (sleep, network change): open it again by itself
@@ -1002,6 +1038,7 @@ def status():
         return {
             "msg": {"id": m["id"], "text": m["text"], "font": m.get("font", "Heebo"), "time": time.strftime("%H:%M", time.localtime(m["t"]))} if m else None,
             "roller": cfg.get("roller") if (cfg.get("roller") or {}).get("on") else None,
+            "fixed": fixed_link() if cfg.get("relayId") else "",
             "station": STATION, "version": VERSION, "logoV": cfg.get("logoV", 0) if os.path.isfile(LOGO_FILE) else 0,
             "onAir": on_air(),
             "listeners": len(listeners),

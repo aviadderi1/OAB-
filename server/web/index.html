@@ -242,6 +242,7 @@ function setLogo(v){ if (v === logoV) return; logoV = v; document.querySelectorA
 async function poll(){
   try {
     const s = await (await fetch('/api/status', { cache: 'no-store' })).json();
+    lastOk = Date.now(); if (s.fixed) { fixedLink = s.fixed; try { localStorage.setItem('oabFixed', s.fixed); } catch(e){} }
     showMsg(s.msg); setLogo(s.logoV || 0); setRoller(s.roller);
     $('#live').classList.toggle('on', s.onAir);
     $('#liveT').textContent = s.onAir ? 'בשידור חי' : 'לא בשידור';
@@ -250,7 +251,14 @@ async function poll(){
     if (s.image && !ad) { c.style.backgroundImage = `url('${s.image}')`; $('#ini').textContent = ''; }
     else { c.style.backgroundImage = ''; c.style.backgroundColor = '#0B1424'; c.style.backgroundImage = `url('${LOGO_URL()}')`; c.style.backgroundSize = '92%'; c.style.backgroundPosition = 'center'; c.style.backgroundRepeat = 'no-repeat'; $('#ini').textContent = ''; }
     if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: 'OAB · שידור חי', artist: '', artwork: [{ src: logoV ? LOGO_URL() : '/icon-512.png', sizes: '512x512' }] });
-  } catch(e) { $('#liveT').textContent = 'אין חיבור'; }
+  } catch(e) { $('#liveT').textContent = 'אין חיבור'; goFixed(); }
+}
+// this internet address can be replaced by the studio (after a drop it makes a new one):
+// if the server stays out of reach for 25 s, go back through the fixed link, which opens the new address
+let lastOk = Date.now(), fixedLink = (() => { try { return localStorage.getItem('oabFixed') || ''; } catch(e){ return ''; } })();
+function goFixed(){
+  if (!fixedLink || !navigator.onLine || Date.now() - lastOk < 25000 || location.hostname.indexOf('trycloudflare.com') < 0) return;
+  location.replace(fixedLink + (listenerName ? '&n=' + encodeURIComponent(listenerName) : ''));
 }
 // roller: the studio's running text at the bottom of the player (Hebrew runs left → right)
 let rollId = 0, rollAnim = null;
